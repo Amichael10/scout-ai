@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useScout } from "@/context/ScoutContext";
 import { ScoutLogo } from "@/components/brand/ScoutLogo";
+import { AnimatedSquareButton } from "@/components/ui/AnimatedSquareButton";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 
 const PRIMARY_NAV = [
@@ -76,10 +77,10 @@ function SidebarNavLinks({
               key={item.href}
               href={item.href}
               onClick={onNavigate}
-              className={`flex items-center justify-between rounded-lg px-2.5 py-2 text-[13px] transition-colors duration-150 ${
+              className={`flex items-center justify-between rounded-none border-l-2 px-2.5 py-2 text-[13px] transition-colors duration-150 ${
                 active
-                  ? "bg-[var(--bg-surface)] font-medium text-[var(--text-primary)] shadow-[var(--shadow-subtle)]"
-                  : "text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/60 hover:text-[var(--text-primary)]"
+                  ? "border-[var(--scout-emerald-deep)] bg-[var(--bg-surface)] font-medium text-[var(--text-primary)] shadow-[var(--shadow-subtle)]"
+                  : "border-transparent text-[var(--text-secondary)] hover:bg-[var(--bg-surface)]/60 hover:text-[var(--text-primary)]"
               }`}
             >
               <span className="flex items-center gap-2.5">
@@ -209,7 +210,7 @@ function AuthenticatedShell({ children }: { children: React.ReactNode }) {
     setCommandOpen,
     recentActivity,
     outreachDrafts,
-    activeByok,
+    hasAiAccess,
     activeProviderLabel,
   } = useScout();
 
@@ -268,14 +269,16 @@ function AuthenticatedShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="px-1 pb-4">
-          <Link
+          <AnimatedSquareButton
             href="/projects/new"
             onClick={() => setMobileNavOpen(false)}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-[var(--action-primary)] px-3 py-2 text-[13px] font-medium text-[var(--action-primary-text)] transition-all duration-150 hover:bg-[var(--action-primary-hover)]"
+            variant="accent"
+            size="sm"
+            className="w-full justify-center"
           >
             <Plus className="h-3.5 w-3.5" strokeWidth={2} />
             <span>New research</span>
-          </Link>
+          </AnimatedSquareButton>
         </div>
 
         <SidebarNavLinks
@@ -338,7 +341,7 @@ function AuthenticatedShell({ children }: { children: React.ReactNode }) {
             <button
               type="button"
               onClick={() => setMobileNavOpen(true)}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] lg:hidden"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-none border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] lg:hidden"
               aria-label="Open navigation menu"
             >
               <Menu className="h-4 w-4" strokeWidth={1.75} />
@@ -348,28 +351,28 @@ function AuthenticatedShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Active BYOK provider pill */}
+            {/* Active AI provider pill */}
             <Link
               href="/settings#ai-providers"
               className="hidden items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-subtle)] px-2.5 py-1 text-[11.5px] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)] md:inline-flex"
             >
-              {activeByok ? (
+              {hasAiAccess ? (
                 <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-success)]" />
               ) : (
                 <KeyRound className="h-3 w-3 text-[var(--status-warning)]" />
               )}
-              <span>{activeByok ? activeProviderLabel : "Connect AI key"}</span>
+              <span>{hasAiAccess ? activeProviderLabel : "Connect AI key"}</span>
             </Link>
 
             <button
               type="button"
               onClick={() => setCommandOpen(true)}
-              className="inline-flex h-8 items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-[12.5px] text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+              className="inline-flex h-8 cursor-pointer items-center gap-2 rounded-none border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-[12.5px] text-[var(--text-secondary)] transition-colors duration-150 hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
               aria-label="Open search and command menu"
             >
               <Search className="h-3.5 w-3.5" strokeWidth={1.75} />
               <span className="hidden sm:inline">Search</span>
-              <kbd className="hidden rounded border border-[var(--border)] bg-[var(--bg-subtle)] px-1 py-0.5 font-mono text-[10px] text-[var(--text-muted)] sm:inline">
+              <kbd className="hidden border border-[var(--border)] bg-[var(--bg-subtle)] px-1 py-0.5 font-mono text-[10px] text-[var(--text-muted)] sm:inline">
                 ⌘K
               </kbd>
             </button>
@@ -381,7 +384,7 @@ function AuthenticatedShell({ children }: { children: React.ReactNode }) {
                   setNotificationsOpen((o) => !o);
                   setProfileOpen(false);
                 }}
-                className="relative inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
+                className="relative inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-none border border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
                 aria-label="Notifications"
                 aria-expanded={notificationsOpen}
               >

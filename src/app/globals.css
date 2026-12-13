@@ -21,6 +21,16 @@
 
   --scout-emerald: #10b981;
   --scout-emerald-deep: #087f5b;
+  --scout-accent: #34d399;
+  --scout-accent-ink: #0a1410;
+  --scout-cta-bg: #34d399;
+  --scout-cta-fg: #0a1410;
+  --scout-cta-hover-bg: #171717;
+  --scout-cta-hover-fg: #ffffff;
+  --scout-nav-cta-bg: #171717;
+  --scout-nav-cta-fg: #ffffff;
+  --scout-nav-cta-hover-bg: #34d399;
+  --scout-nav-cta-hover-fg: #0a1410;
 
   --status-success: #087f5b;
   --status-success-bg: #eef7f3;
@@ -39,6 +49,27 @@
   --shadow-popover: 0 10px 30px rgba(23, 23, 23, 0.08), 0 2px 6px rgba(23, 23, 23, 0.04);
 
   --scout-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Cal-inspired tactile light surfaces & micro-shadows */
+  --cal-page: #ffffff;
+  --cal-plate: #f3f4f6;
+  --cal-field: #f3f4f6;
+  --cal-raised: #ffffff;
+  --cal-ink: #242424;
+  --cal-text: #111111;
+  --cal-body: #374151;
+  --cal-muted: #6a6e78;
+  --cal-quiet: #858993;
+  --cal-line: #e5e7eb;
+  --cal-line-2: #dee1e6;
+  --cal-accent: #087f5b;
+  --cal-nav-bg: rgba(244, 244, 244, 0.76);
+  --cal-shadow-lift: 0 0 0 1px rgba(15, 35, 75, 0.06), 0 1px 2px rgba(15, 35, 75, 0.04);
+  --cal-shadow-raised: inset 0 1px 0 #ffffff, 0 0 0 1px rgba(15, 35, 75, 0.07), 0 1px 2px rgba(15, 35, 75, 0.04);
+  --cal-shadow-float: 0 0 0 1px rgba(15, 35, 75, 0.06), 0 2px 6px -2px rgba(15, 35, 75, 0.08);
+  --cal-shadow-plate: inset 0 0 0 1px rgba(15, 35, 75, 0.05);
+  --cal-shadow-well: inset 0 1px 3px rgba(15, 35, 75, 0.14), inset 0 0 0 1px rgba(15, 35, 75, 0.05), 0 1px 0 #ffffff;
+  --cal-shadow-window: 0 0 0 0.5px rgba(0, 0, 0, 0.16), 0 1px 2px rgba(0, 0, 0, 0.06), 0 24px 64px -8px rgba(15, 30, 50, 0.2);
 }
 
 html.dark {
@@ -60,8 +91,18 @@ html.dark {
   --action-primary-hover: #e2e2dc;
   --action-primary-text: #171717;
 
-  --scout-emerald: #10b981;
+  --scout-emerald: #34d399;
   --scout-emerald-deep: #34d399;
+  --scout-accent: #34d399;
+  --scout-accent-ink: #0a1410;
+  --scout-cta-bg: #34d399;
+  --scout-cta-fg: #0a1410;
+  --scout-cta-hover-bg: #f0f0ec;
+  --scout-cta-hover-fg: #0a1410;
+  --scout-nav-cta-bg: #f0f0ec;
+  --scout-nav-cta-fg: #0a1410;
+  --scout-nav-cta-hover-bg: #34d399;
+  --scout-nav-cta-hover-fg: #0a1410;
 
   --status-success: #34d399;
   --status-success-bg: rgba(16, 185, 129, 0.14);
@@ -78,6 +119,27 @@ html.dark {
   --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.28);
   --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0, 0, 0.2);
   --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.32);
+
+  /* Cal-inspired tactile dark surfaces & micro-shadows */
+  --cal-page: #141414;
+  --cal-plate: #1b1b1b;
+  --cal-field: #242424;
+  --cal-raised: #202020;
+  --cal-ink: #f2f2f2;
+  --cal-text: #fafafa;
+  --cal-body: #d4d5d8;
+  --cal-muted: #9c9c9c;
+  --cal-quiet: #8d8d93;
+  --cal-line: #2a2a2a;
+  --cal-line-2: #323232;
+  --cal-accent: #34d399;
+  --cal-nav-bg: rgba(24, 24, 24, 0.78);
+  --cal-shadow-lift: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --cal-shadow-raised: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.35);
+  --cal-shadow-float: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 2px 6px -2px rgba(0, 0, 0, 0.45);
+  --cal-shadow-plate: inset 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --cal-shadow-well: inset 0 1px 3px rgba(0, 0, 0, 0.55), inset 0 0 0 1px rgba(255, 255, 255, 0.05), 0 1px 0 rgba(255, 255, 255, 0.04);
+  --cal-shadow-window: inset 0 0.5px 0 rgba(255, 255, 255, 0.16), 0 0 0 1px rgba(0, 0, 0, 0.7), 0 28px 72px -8px rgba(0, 0, 0, 0.7);
 }
 
 @theme inline {
@@ -87,6 +149,16 @@ html.dark {
 
 * {
   border-color: var(--border);
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
 html,
@@ -247,5 +319,104 @@ html.dark .ghost-bar {
   .animate-pin-float,
   .animate-marquee {
     animation: none !important;
+  }
+}
+
+/* Subtle architectural hairline grid for dashboard and workbench headers */
+.scout-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(23, 23, 23, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23, 23, 23, 0.045) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+html.dark .scout-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+}
+
+/* CSS Studio-inspired diagonal clip-path wipe square button */
+.scout-btn-wipe {
+  --btn-bg: var(--scout-cta-bg);
+  --btn-fg: var(--scout-cta-fg);
+  --btn-hover-bg: var(--scout-cta-hover-bg);
+  --btn-hover-fg: var(--scout-cta-hover-fg);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-radius: 0px;
+  border: 1px solid var(--btn-bg);
+  background-color: var(--btn-bg);
+  color: var(--btn-fg);
+  cursor: pointer;
+  transition: transform 0.14s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease;
+}
+
+.scout-btn-wipe--paper {
+  --btn-bg: var(--scout-nav-cta-bg);
+  --btn-fg: var(--scout-nav-cta-fg);
+  --btn-hover-bg: var(--scout-nav-cta-hover-bg);
+  --btn-hover-fg: var(--scout-nav-cta-hover-fg);
+}
+
+.scout-btn-wipe-layer {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: inherit;
+  gap: inherit;
+}
+
+.scout-btn-wipe-hover {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: inherit;
+  gap: inherit;
+  padding: inherit;
+  background-color: var(--btn-hover-bg);
+  color: var(--btn-hover-fg);
+  clip-path: polygon(-1% 0%, -1% 0%, -100% 100%, -1% 100%);
+  pointer-events: none;
+  transition: clip-path 0.4s cubic-bezier(0.25, 0, 0, 1);
+}
+
+.scout-btn-wipe:focus-visible {
+  outline: 2px solid var(--scout-accent);
+  outline-offset: 2px;
+}
+
+.scout-btn-wipe:active {
+  transform: translateY(1px);
+}
+
+@media (hover: hover) {
+  .scout-btn-wipe:hover {
+    border-color: var(--btn-hover-bg);
+  }
+  .scout-btn-wipe:hover .scout-btn-wipe-hover {
+    clip-path: polygon(0% 0%, 200% 0%, 100% 100%, 0% 100%);
+  }
+}
+
+.scout-btn-wipe:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.scout-btn-wipe:disabled .scout-btn-wipe-hover {
+  clip-path: polygon(-1% 0%, -1% 0%, -100% 100%, -1% 100%);
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scout-btn-wipe-hover {
+    transition-duration: 0.01ms;
   }
 }

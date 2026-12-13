@@ -128,7 +128,7 @@ export default function ExpertsPage() {
             {filteredExperts.length} expert{filteredExperts.length === 1 ? "" : "s"} match your
             research criteria.{" "}
             <span className="text-[var(--text-muted)]">
-              Scores are illustrative decision-support estimates based on demo profiles.
+              Ranked by weighted criteria fit and public profile evidence.
             </span>
           </p>
         </div>

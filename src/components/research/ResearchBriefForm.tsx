@@ -1,12 +1,156 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ArrowRight, Check, KeyRound, Loader2, RotateCcw, Sparkles } from "lucide-react";
+import { motion } from "framer-motion";
+import { ArrowLeft, ArrowRight, Check, KeyRound, RotateCcw, Sparkles } from "lucide-react";
 import { useScout } from "@/context/ScoutContext";
 import { CriteriaEditor } from "@/components/research/CriteriaEditor";
 import type { ResearchCriteria } from "@/types/scout";
+
+const ANALYZING_STEPS = [
+  {
+    num: "01",
+    label: "Parsing plain-language research objective",
+    detail: "Identifying primary commercial & regulatory questions",
+  },
+  {
+    num: "02",
+    label: "Mapping target geographies & industry sectors",
+    detail: "Extracting markets, value-chain layers, and seniority floor",
+  },
+  {
+    num: "03",
+    label: "Defining ideal operator profiles & exclusions",
+    detail: "Separating practitioners from theorists or out-of-scope roles",
+  },
+  {
+    num: "04",
+    label: "Drafting core screening & interview questions",
+    detail: "Preparing editable criteria for your human sign-off",
+  },
+] as const;
+
+function BriefAnalyzingState({
+  prompt,
+  providerLabel,
+}: {
+  prompt: string;
+  providerLabel: string;
+}) {
+  const [activeStep, setActiveStep] = useState(0);
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setActiveStep((s) => (s < ANALYZING_STEPS.length - 1 ? s + 1 : s));
+    }, 1150);
+    return () => clearInterval(timer);
+  }, []);
+
+  const progressPct = Math.round(((activeStep + 1) / ANALYZING_STEPS.length) * 92);
+
+  return (
+    <div className="mx-auto max-w-3xl py-6 sm:py-10 animate-fade-in">
+      <div className="overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[var(--shadow-card)]">
+        {/* Top live header + progress bar */}
+        <div className="border-b border-[var(--border)] bg-[var(--bg-subtle)]/70 px-6 py-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[var(--scout-emerald)] opacity-75" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-[var(--scout-emerald)]" />
+              </span>
+              <span className="text-[13.5px] font-semibold text-[var(--text-primary)]">
+                Structuring your research brief
+              </span>
+            </div>
+            <span className="rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--text-secondary)]">
+              {providerLabel}
+            </span>
+          </div>
+
+          <p className="mt-2 line-clamp-1 text-[12.5px] text-[var(--text-secondary)]">
+            “{prompt}”
+          </p>
+
+          <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-[var(--bg-secondary)]">
+            <motion.div
+              initial={{ width: "12%" }}
+              animate={{ width: `${progressPct}%` }}
+              transition={{ duration: 0.55, ease: [0.2, 0.8, 0.2, 1] }}
+              className="h-full rounded-full bg-[var(--scout-emerald)]"
+            />
+          </div>
+        </div>
+
+        {/* Live multi-step pipeline */}
+        <div className="divide-y divide-[var(--border)] px-6 py-2">
+          {ANALYZING_STEPS.map((st, idx) => {
+            const done = idx < activeStep;
+            const current = idx === activeStep;
+            return (
+              <div
+                key={st.num}
+                className={`flex items-start justify-between gap-4 py-3.5 transition-opacity duration-300 ${
+                  idx > activeStep ? "opacity-45" : "opacity-100"
+                }`}
+              >
+                <div className="flex items-start gap-3">
+                  <span
+                    className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md font-mono text-[10.5px] font-semibold ${
+                      done
+                        ? "bg-[var(--status-success-bg)] text-[var(--status-success)]"
+                        : current
+                          ? "bg-[var(--action-primary)] text-[var(--action-primary-text)]"
+                          : "bg-[var(--bg-secondary)] text-[var(--text-muted)]"
+                    }`}
+                  >
+                    {done ? <Check className="h-3 w-3" /> : st.num}
+                  </span>
+                  <div>
+                    <p className="text-[13px] font-medium text-[var(--text-primary)]">{st.label}</p>
+                    <p className="text-[11.5px] text-[var(--text-secondary)]">{st.detail}</p>
+                  </div>
+                </div>
+                <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
+                  {done ? "Done" : current ? "Active..." : "Queued"}
+                </span>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Layout-matched ghost skeleton preview */}
+        <div className="border-t border-[var(--border)] bg-[var(--bg-subtle)]/50 px-6 py-5">
+          <div className="mb-3 flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
+            <span>Generating structured criteria preview</span>
+            <span>Step 2 preview</span>
+          </div>
+          <div className="space-y-4 rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div className="space-y-2 sm:col-span-2">
+                <div className="h-2.5 w-24 rounded ghost-bar" />
+                <div className="h-3.5 w-full rounded ghost-bar" />
+                <div className="h-3.5 w-4/5 rounded ghost-bar" />
+              </div>
+              <div className="space-y-2 border-t border-[var(--border)] pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0">
+                <div className="h-2.5 w-20 rounded ghost-bar" />
+                <div className="h-6 w-28 rounded-md ghost-bar" />
+              </div>
+            </div>
+            <div className="flex flex-wrap gap-2 border-t border-[var(--border)] pt-3">
+              <div className="h-6 w-28 rounded-lg ghost-bar" />
+              <div className="h-6 w-36 rounded-lg ghost-bar" />
+              <div className="h-6 w-24 rounded-lg ghost-bar" />
+              <div className="h-6 w-32 rounded-lg ghost-bar" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const EXAMPLE_PROMPTS = [
   {
@@ -25,7 +169,7 @@ const EXAMPLE_PROMPTS = [
 
 export function ResearchBriefForm() {
   const router = useRouter();
-  const { createProject, settings, activeByok, activeProviderLabel } = useScout();
+  const { createProject, settings, activeByok, hasAiAccess, activeProviderLabel } = useScout();
 
   const [stage, setStage] = useState<"prompt" | "analyzing" | "review">("prompt");
   const [prompt, setPrompt] = useState("");
@@ -33,7 +177,7 @@ export function ResearchBriefForm() {
   const [apiError, setApiError] = useState<string | null>(null);
   const [projectTitle, setProjectTitle] = useState("");
   const [projectDescription, setProjectDescription] = useState("");
-  const [modelLabel, setModelLabel] = useState("Demo Intelligence Engine");
+  const [modelLabel, setModelLabel] = useState(activeProviderLabel);
   const [criteria, setCriteria] = useState<ResearchCriteria | null>(null);
   const [regenerating, setRegenerating] = useState(false);
 
@@ -106,28 +250,10 @@ export function ResearchBriefForm() {
 
   if (stage === "analyzing") {
     return (
-      <div className="mx-auto max-w-3xl py-12 animate-fade-in">
-        <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-8">
-          <div className="flex items-center gap-3">
-            <Loader2 className="h-4 w-4 animate-spin text-[var(--text-primary)]" />
-            <span className="text-sm font-medium text-[var(--text-primary)]">
-              Structuring your research brief...
-            </span>
-          </div>
-          <p className="mt-2 text-[13px] text-[var(--text-secondary)]">
-            Extracting target geography, relevant industries, candidate archetypes, and core interview questions.
-          </p>
-
-          <div className="mt-6 space-y-3">
-            <div className="h-4 w-3/4 animate-pulse rounded bg-[var(--bg-secondary)]" />
-            <div className="h-4 w-1/2 animate-pulse rounded bg-[var(--bg-secondary)]" />
-            <div className="grid grid-cols-2 gap-3 pt-2">
-              <div className="h-20 animate-pulse rounded-xl bg-[var(--bg-secondary)]" />
-              <div className="h-20 animate-pulse rounded-xl bg-[var(--bg-secondary)]" />
-            </div>
-          </div>
-        </div>
-      </div>
+      <BriefAnalyzingState
+        prompt={prompt.trim()}
+        providerLabel={activeProviderLabel}
+      />
     );
   }
 
@@ -215,12 +341,12 @@ export function ResearchBriefForm() {
             href="/settings#ai-providers"
             className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11.5px] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]"
           >
-            {activeByok ? (
+            {hasAiAccess ? (
               <span className="h-1.5 w-1.5 rounded-full bg-[var(--status-success)]" />
             ) : (
               <KeyRound className="h-3 w-3 text-[var(--status-warning)]" />
             )}
-            <span>{activeByok ? activeProviderLabel : "Connect Gemini / ChatGPT / Claude key"}</span>
+            <span>{hasAiAccess ? activeProviderLabel : "Connect AI key"}</span>
           </Link>
         </div>
         <h1 className="text-2xl font-semibold tracking-[-0.02em] text-[var(--text-primary)] sm:text-[28px]">
@@ -261,10 +387,10 @@ export function ResearchBriefForm() {
           ) : null}
         </div>
 
-        {/* Example prompt selector */}
+        {/* Starter brief templates */}
         <div className="space-y-2.5">
           <span className="block text-[11.5px] font-medium uppercase tracking-[0.06em] text-[var(--text-muted)]">
-            Example briefs
+            Starter brief templates
           </span>
           <div className="space-y-2">
             {EXAMPLE_PROMPTS.map((ex, idx) => (

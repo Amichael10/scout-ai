@@ -4,14 +4,13 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useR
 import {
   DEFAULT_SETTINGS,
   DEFAULT_WORKFLOW_STEPS,
-  DEMO_OVERVIEW_BASELINE,
   SEED_EXPERTS,
   SEED_OUTREACH_DRAFTS,
   SEED_PROJECTS,
   SEED_RECENT_ACTIVITY,
   SEED_SHORTLIST,
 } from "@/lib/seed-data";
-import { DEFAULT_PROVIDERS_STATE } from "@/lib/ai-providers";
+import { DEFAULT_PROVIDERS_STATE, normalizeProviderModel } from "@/lib/ai-providers";
 import { evaluateExpertsForCriteria, scoreLabelFromNumber } from "@/lib/matching";
 import { authClient } from "@/lib/auth/client";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
@@ -73,13 +72,18 @@ interface ScoutContextValue extends PersistedWorkspaceState {
     neonDatabaseAvailable?: boolean;
   };
   activeByok: BYOKCredentials | undefined;
+  hasAiAccess: boolean;
   activeProviderLabel: string;
   setActiveProvider: (provider: AIProviderId) => void;
   updateProviderConfig: (
     provider: AIProviderId,
     patch: Partial<UserAIProviderConfig>
   ) => void;
-  updateExpertEnrichment: (expertId: string, enrichedSummary: string) => void;
+  updateExpertEnrichment: (
+    expertId: string,
+    enrichedSummary: string,
+    imageUrl?: string
+  ) => void;
 
   commandOpen: boolean;
   setCommandOpen: React.Dispatch<React.SetStateAction<boolean>>;
@@ -140,7 +144,7 @@ interface ScoutContextValue extends PersistedWorkspaceState {
   approveOutreachDraft: (draftId: string) => void;
 
   updateSettings: (patch: Partial<ScoutSettings>) => void;
-  resetDemoWorkspace: () => void;
+  resetTemplateWorkspace: () => void;
 }
 
 const ScoutContext = createContext<ScoutContextValue | null>(null);
@@ -185,6 +189,23 @@ function getDefaultState(user?: AuthUser | null): PersistedWorkspaceState {
   };
 }
 
+function normalizeProvidersMap(
+  incoming?: Partial<Record<AIProviderId, UserAIProviderConfig>>
+): Record<AIProviderId, UserAIProviderConfig> {
+  const base = structuredClone(DEFAULT_PROVIDERS_STATE);
+  if (!incoming) return base;
+  for (const id of ["gemini", "openai", "anthropic", "custom"] as const) {
+    if (incoming[id]) {
+      base[id] = {
+        ...base[id],
+        ...incoming[id],
+        model: normalizeProviderModel(id, incoming[id]?.model),
+      };
+    }
+  }
+  return base;
+}
+
 function loadLocalUserWorkspace(user: AuthUser): PersistedWorkspaceState {
   const key = `${WORKSPACE_PREFIX}${user.email.toLowerCase()}`;
   try {
@@ -209,10 +230,7 @@ function loadLocalUserWorkspace(user: AuthUser): PersistedWorkspaceState {
               ai: {
                 ...fallback.settings.ai,
                 ...(parsed.settings.ai ?? {}),
-                providers: {
-                  ...DEFAULT_PROVIDERS_STATE,
-                  ...(parsed.settings.ai?.providers ?? {}),
-                },
+                providers: normalizeProvidersMap(parsed.settings.ai?.providers),
               },
             }
           : fallback.settings,
@@ -232,8 +250,8 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false);
   const [cloudSynced, setCloudSynced] = useState(false);
   const skipNextCloudSaveRef = useRef(false);
-  const [theme, setThemeState] = useState<ThemeMode>("system");
-  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("light");
+  const [theme, setThemeState] = useState<ThemeMode>("dark");
+  const [resolvedTheme, setResolvedTheme] = useState<"light" | "dark">("dark");
   const [commandOpen, setCommandOpen] = useState(false);
   const [inspectedExpertId, setInspectedExpertId] = useState<string | null>(null);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
@@ -247,8 +265,8 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
     neonDatabaseAvailable?: boolean;
   }>({
     available: false,
-    provider: "demo",
-    label: "Built-in Demo Fallback",
+    provider: "none",
+    label: "Checking AI status...",
   });
 
   const neonEnabled = Boolean(aiStatus.neonAuthAvailable && aiStatus.neonDatabaseAvailable);
@@ -261,8 +279,18 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
           if (res.ok) {
             const data = await res.json();
             if (data?.workspace) {
+              const ws = data.workspace as PersistedWorkspaceState;
               skipNextCloudSaveRef.current = true;
-              setState(data.workspace);
+              setState({
+                ...ws,
+                settings: {
+                  ...ws.settings,
+                  ai: {
+                    ...ws.settings.ai,
+                    providers: normalizeProvidersMap(ws.settings?.ai?.providers),
+                  },
+                },
+              });
               setCloudSynced(true);
               return;
             }
@@ -696,29 +724,38 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
 
   // Active BYOK derivation
   const activeByok = useMemo<BYOKCredentials | undefined>(() => {
+    const isUsableConfig = (cfg?: UserAIProviderConfig) => {
+      if (!cfg) return false;
+      if (cfg.apiKey?.trim()) return true;
+      return (
+        cfg.provider === "custom" &&
+        Boolean(cfg.baseUrl && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(cfg.baseUrl))
+      );
+    };
+
     const activeId = state.settings.ai.activeProvider || "gemini";
     const cfg = state.settings.ai.providers?.[activeId];
-    if (cfg?.apiKey?.trim()) {
+    if (isUsableConfig(cfg) && cfg) {
       return {
         provider: cfg.provider,
         apiKey: cfg.apiKey.trim(),
-        model: cfg.model,
+        model: normalizeProviderModel(cfg.provider, cfg.model),
         baseUrl: cfg.baseUrl,
       };
     }
-    const firstConfigured = Object.values(state.settings.ai.providers || {}).find((p) =>
-      Boolean(p.apiKey?.trim())
-    );
+    const firstConfigured = Object.values(state.settings.ai.providers || {}).find(isUsableConfig);
     if (firstConfigured) {
       return {
         provider: firstConfigured.provider,
         apiKey: firstConfigured.apiKey.trim(),
-        model: firstConfigured.model,
+        model: normalizeProviderModel(firstConfigured.provider, firstConfigured.model),
         baseUrl: firstConfigured.baseUrl,
       };
     }
     return undefined;
   }, [state.settings.ai]);
+
+  const hasAiAccess = Boolean(activeByok || aiStatus.available);
 
   const activeProviderLabel = useMemo(() => {
     if (activeByok) {
@@ -732,9 +769,12 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
               : "Custom AI";
       return `${name} · ${activeByok.model}`;
     }
-    if (aiStatus.exaAvailable) return "Exa Search Active";
+    if (aiStatus.available && aiStatus.exaAvailable) {
+      return `Exa + ${aiStatus.label}`;
+    }
     if (aiStatus.available) return aiStatus.label;
-    return "No AI key connected";
+    if (aiStatus.exaAvailable) return "Exa Search Active";
+    return "AI not configured";
   }, [activeByok, aiStatus]);
 
   const setActiveProvider = useCallback((provider: AIProviderId) => {
@@ -779,18 +819,20 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
   }, [resolvedTheme]);
 
   const metrics = useMemo(() => {
-    const baseProjectsDelta = state.projects.length - SEED_PROJECTS.length;
-    const shortlistDelta = state.shortlist.length - SEED_SHORTLIST.length;
+    const activeProjects = state.projects.filter(
+      (p) => p.status !== "cancelled"
+    ).length;
+    const expertsDiscovered = state.experts.length;
+    const expertsShortlisted = state.shortlist.length;
     const pendingDrafts = state.outreachDrafts.filter((d) => d.status !== "approved").length;
 
     return {
-      activeProjects: Math.max(0, DEMO_OVERVIEW_BASELINE.activeProjects + baseProjectsDelta),
-      expertsDiscovered:
-        DEMO_OVERVIEW_BASELINE.expertsDiscovered + Math.max(0, baseProjectsDelta) * 6,
-      expertsShortlisted: Math.max(0, DEMO_OVERVIEW_BASELINE.expertsShortlisted + shortlistDelta),
+      activeProjects,
+      expertsDiscovered,
+      expertsShortlisted,
       outreachAwaitingApproval: pendingDrafts,
     };
-  }, [state.projects.length, state.shortlist.length, state.outreachDrafts]);
+  }, [state.projects, state.experts.length, state.shortlist.length, state.outreachDrafts]);
 
   const createProject = useCallback(
     (input: {
@@ -932,8 +974,9 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
               researchRelevance: string;
               informationGaps: string[];
               defaultScreeningQuestions: string[];
+              imageUrl?: string;
               sourceUrl?: string;
-              sourceProvider?: "exa" | "firecrawl" | "demo";
+              sourceProvider?: "exa" | "firecrawl";
             },
             idx: number
           ) => ({
@@ -962,6 +1005,7 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
             defaultScreeningQuestions: raw.defaultScreeningQuestions,
             projectIds: [projectId],
             generatedByAI: data.mode === "live_ai",
+            imageUrl: raw.imageUrl,
             sourceUrl: raw.sourceUrl,
             sourceProvider: raw.sourceProvider,
           })
@@ -1491,11 +1535,18 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
   );
 
   const updateExpertEnrichment = useCallback(
-    (expertId: string, enrichedSummary: string) => {
+    (expertId: string, enrichedSummary: string, imageUrl?: string) => {
       setState((prev) => ({
         ...prev,
         experts: prev.experts.map((e) =>
-          e.id === expertId ? { ...e, enrichedSummary, sourceProvider: "firecrawl" as const } : e
+          e.id === expertId
+            ? {
+                ...e,
+                enrichedSummary,
+                imageUrl: imageUrl || e.imageUrl,
+                sourceProvider: "firecrawl" as const,
+              }
+            : e
         ),
       }));
       pushToast({
@@ -1775,7 +1826,7 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
     [pushToast]
   );
 
-  const resetDemoWorkspace = useCallback(() => {
+  const resetTemplateWorkspace = useCallback(() => {
     const preservedAi = state.settings.ai;
     const fresh = getDefaultState(user);
     setState({
@@ -1793,7 +1844,7 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
       }).catch(() => {});
     }
     pushToast({
-      title: "Sample projects restored",
+      title: "Starter templates restored",
       description: "Your connected AI provider keys were preserved.",
     });
   }, [user, state.settings.ai, neonEnabled, pushToast]);
@@ -1815,6 +1866,7 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
     toggleTheme,
     aiStatus,
     activeByok,
+    hasAiAccess,
     activeProviderLabel,
     setActiveProvider,
     updateProviderConfig,
@@ -1848,7 +1900,7 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
     updateOutreachDraft,
     approveOutreachDraft,
     updateSettings,
-    resetDemoWorkspace,
+    resetTemplateWorkspace,
   };
 
   return <ScoutContext.Provider value={value}>{children}</ScoutContext.Provider>;

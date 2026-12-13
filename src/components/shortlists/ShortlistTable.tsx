@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { useScout } from "@/context/ScoutContext";
 import { Badge } from "@/components/ui/Badge";
+import { getScoreVariant } from "@/lib/matching";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import type { ScreeningStatus } from "@/types/scout";
@@ -149,7 +150,7 @@ export function ShortlistTable({
                     >
                       {expert.name}
                     </button>
-                    <Badge variant="neutral">
+                    <Badge variant={getScoreVariant(expert.matchScore)}>
                       <span className="font-mono">{expert.matchScore}%</span>
                     </Badge>
                     <span className="text-[12.5px] text-[var(--text-secondary)]">

@@ -5,6 +5,7 @@ import { AlertCircle, ArrowUpRight, MapPin, Users } from "lucide-react";
 import { useScout } from "@/context/ScoutContext";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { getScorePillClasses } from "@/lib/matching";
 
 interface ExpertComparisonProps {
   selectedExpertIds: string[];
@@ -95,10 +96,12 @@ export function ExpertComparison({
                   <p className="text-[12px] text-[var(--text-muted)]">{expert.company}</p>
                 </div>
                 <div className="text-right">
-                  <div className="font-mono text-sm font-semibold text-[var(--text-primary)]">
+                  <div
+                    className={`inline-block rounded-md px-2 py-0.5 font-mono text-sm font-semibold ${getScorePillClasses(expert.matchScore)}`}
+                  >
                     {expert.matchScore}%
                   </div>
-                  <div className="text-[10.5px] text-[var(--text-muted)]">{expert.matchLabel}</div>
+                  <div className="mt-1 text-[10.5px] text-[var(--text-muted)]">{expert.matchLabel}</div>
                 </div>
               </div>
 

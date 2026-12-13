@@ -1,11 +1,24 @@
 import { z } from "zod";
 
-export const BYOKCredentialsSchema = z.object({
-  provider: z.enum(["gemini", "openai", "anthropic", "custom"]),
-  apiKey: z.string().trim().min(1),
-  model: z.string().trim().min(1),
-  baseUrl: z.string().trim().optional(),
-});
+export const BYOKCredentialsSchema = z
+  .object({
+    provider: z.enum(["gemini", "openai", "anthropic", "custom"]),
+    apiKey: z.string().trim(),
+    model: z.string().trim().min(1),
+    baseUrl: z.string().trim().optional(),
+  })
+  .superRefine((val, ctx) => {
+    const isLocalCustom =
+      val.provider === "custom" &&
+      Boolean(val.baseUrl && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(val.baseUrl));
+    if (!isLocalCustom && !val.apiKey) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["apiKey"],
+        message: "API key is required.",
+      });
+    }
+  });
 
 export const VerifyKeyRequestSchema = BYOKCredentialsSchema;
 
@@ -29,7 +42,7 @@ export const AnalyzeBriefResponseSchema = z.object({
   minYearsExperience: z.number().int().min(0).max(30),
   exclusionCriteria: z.array(z.string()).max(8),
   researchQuestions: z.array(z.string()).min(2).max(8),
-  mode: z.enum(["live_ai", "demo"]),
+  mode: z.enum(["live_ai"]),
   modelLabel: z.string(),
 });
 
@@ -93,8 +106,9 @@ export const GeneratedExpertSchema = z.object({
   researchRelevance: z.string().min(10),
   informationGaps: z.array(z.string()).min(1).max(4),
   defaultScreeningQuestions: z.array(z.string()).min(2).max(5),
+  imageUrl: z.string().optional(),
   sourceUrl: z.string().optional(),
-  sourceProvider: z.enum(["exa", "firecrawl", "demo"]).optional(),
+  sourceProvider: z.enum(["exa", "firecrawl"]).optional(),
 });
 
 export const DiscoverExpertsResponseSchema = z.object({
@@ -116,7 +130,7 @@ export const DiscoverExpertsResponseSchema = z.object({
         .max(4),
     })
     .optional(),
-  mode: z.enum(["live_ai", "demo"]),
+  mode: z.enum(["live_ai", "exa_index"]),
   modelLabel: z.string(),
 });
 
@@ -131,7 +145,7 @@ export const ScreeningQuestionsRequestSchema = z.object({
 
 export const ScreeningQuestionsResponseSchema = z.object({
   questions: z.array(z.string()).min(3).max(6),
-  mode: z.enum(["live_ai", "demo"]),
+  mode: z.enum(["live_ai"]),
 });
 
 export const OutreachRequestSchema = z.object({
@@ -149,5 +163,5 @@ export const OutreachResponseSchema = z.object({
   subject: z.string().min(5),
   body: z.string().min(20),
   rationale: z.string(),
-  mode: z.enum(["live_ai", "demo"]),
+  mode: z.enum(["live_ai"]),
 });

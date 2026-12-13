@@ -19,7 +19,9 @@ import {
 } from "lucide-react";
 import { useScout } from "@/context/ScoutContext";
 import { Badge } from "@/components/ui/Badge";
+import { ExpertAvatar } from "@/components/experts/ExpertAvatar";
 import { MatchExplanation } from "@/components/experts/MatchExplanation";
+import { getScorePillClasses } from "@/lib/matching";
 import type { ExpertProfile } from "@/types/scout";
 
 export function ExpertProfilePanel() {
@@ -117,7 +119,7 @@ function ExpertProfilePanelBody({ expert }: { expert: ExpertProfile }) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Firecrawl enrichment failed.");
-      updateExpertEnrichment(expert.id, data.markdown);
+      updateExpertEnrichment(expert.id, data.markdown, data.imageUrl);
     } catch (err) {
       pushToast({
         title: "Could not scrape source URL",
@@ -144,7 +146,9 @@ function ExpertProfilePanelBody({ expert }: { expert: ExpertProfile }) {
         {/* Header */}
         <div className="border-b border-[var(--border)] bg-[var(--bg-surface)] px-6 py-5">
           <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
+            <div className="flex min-w-0 items-start gap-3.5">
+              <ExpertAvatar name={expert.name} imageUrl={expert.imageUrl} size="lg" />
+              <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="text-lg font-semibold tracking-[-0.015em] text-[var(--text-primary)]">
                   {expert.name}
@@ -175,14 +179,15 @@ function ExpertProfilePanelBody({ expert }: { expert: ExpertProfile }) {
                   </a>
                 ) : null}
               </div>
+              </div>
             </div>
 
             <div className="flex items-start gap-3">
-              <div className="rounded-lg border border-[var(--border)] bg-[var(--bg-subtle)] px-3 py-1.5 text-right">
-                <div className="font-mono text-base font-semibold text-[var(--text-primary)]">
+              <div className={`rounded-lg px-3 py-1.5 text-right ${getScorePillClasses(expert.matchScore)}`}>
+                <div className="font-mono text-base font-semibold">
                   {expert.matchScore}%
                 </div>
-                <div className="text-[10.5px] text-[var(--text-secondary)]">
+                <div className="text-[10.5px] opacity-85">
                   {expert.matchLabel}
                 </div>
               </div>
@@ -330,7 +335,7 @@ function ExpertProfilePanelBody({ expert }: { expert: ExpertProfile }) {
 
               <div>
                 <h4 className="text-[12px] font-medium uppercase tracking-[0.06em] text-[var(--text-muted)]">
-                  Career history (Demo profile)
+                  Career history
                 </h4>
                 <div className="mt-3 space-y-3">
                   {expert.careerHistory.map((item) => (

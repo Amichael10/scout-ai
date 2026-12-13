@@ -45,9 +45,21 @@ function stepStatusMeta(status: WorkflowStepStatus) {
   }
 }
 
-export function WorkflowTimeline({ steps }: { steps: WorkflowStep[] }) {
+export function WorkflowTimeline({
+  steps,
+  embedded = false,
+}: {
+  steps: WorkflowStep[];
+  embedded?: boolean;
+}) {
   return (
-    <div className="divide-y divide-[var(--border)] rounded-xl border border-[var(--border)] bg-[var(--bg-surface)]">
+    <div
+      className={`divide-y divide-[var(--border)] ${
+        embedded
+          ? ""
+          : "rounded-xl border border-[var(--border)] bg-[var(--bg-surface)]"
+      }`}
+    >
       {steps.map((step) => {
         const meta = stepStatusMeta(step.status);
         const Icon = meta.Icon;

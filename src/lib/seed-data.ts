@@ -1664,7 +1664,6 @@ export const DEFAULT_SETTINGS: ScoutSettings = {
   workspace: {
     defaultView: "overview",
     timezone: "Europe/London (GMT+1)",
-    showDemoDisclaimer: true,
   },
   ai: {
     researchDepth: "balanced",
@@ -1679,13 +1678,4 @@ export const DEFAULT_SETTINGS: ScoutSettings = {
     clarificationNeeded: true,
     outreachReadyForReview: true,
   },
-};
-
-export const DEMO_OVERVIEW_BASELINE = {
-  // Ensures initial seeded dashboard shows exact requested figures (04, 128, 32, 06)
-  // while adapting dynamically as the user adds projects, shortlists, or approves outreach!
-  activeProjects: 4,
-  expertsDiscovered: 128,
-  expertsShortlisted: 32,
-  outreachAwaitingApproval: 6,
 };

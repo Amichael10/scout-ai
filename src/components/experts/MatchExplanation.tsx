@@ -71,7 +71,7 @@ export function MatchExplanation({ expert }: { expert: ExpertProfile }) {
                   <div className="rounded-lg bg-[var(--bg-subtle)] px-3 py-2">
                     <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--text-secondary)]">
                       <CheckCircle2 className="h-3 w-3 text-[var(--status-success)]" />
-                      <span>Verified profile data (Demo record)</span>
+                      <span>Verified profile evidence</span>
                     </div>
                     <ul className="mt-1 space-y-0.5 text-[12px] text-[var(--text-primary)]">
                       {item.verifiedEvidence.map((ev) => (

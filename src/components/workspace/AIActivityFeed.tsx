@@ -4,33 +4,51 @@ import React, { useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { AIActivityItem } from "@/types/scout";
 
-export function AIActivityFeed({ items }: { items: AIActivityItem[] }) {
+export function AIActivityFeed({
+  items,
+  embedded = false,
+}: {
+  items: AIActivityItem[];
+  embedded?: boolean;
+}) {
   const [expanded, setExpanded] = useState(true);
   const [openDetails, setOpenDetails] = useState<Record<string, boolean>>({});
+  const latestItem = items[items.length - 1];
 
   const toggleDetail = (id: string) => {
     setOpenDetails((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
   return (
-    <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)]">
+    <div
+      className={
+        embedded
+          ? "border-t border-[var(--border)] bg-[var(--bg-subtle)]/40"
+          : "rounded-xl border border-[var(--border)] bg-[var(--bg-surface)]"
+      }
+    >
       <button
         type="button"
         onClick={() => setExpanded((e) => !e)}
-        className="flex w-full items-center justify-between px-4 py-3 text-left transition-colors hover:bg-[var(--bg-subtle)]"
+        className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--bg-subtle)]"
         aria-expanded={expanded}
       >
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 items-center gap-2">
           {expanded ? (
-            <ChevronDown className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+            <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
           ) : (
-            <ChevronRight className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--text-secondary)]" />
           )}
-          <span className="text-[13px] font-medium text-[var(--text-primary)]">
+          <span className="shrink-0 text-[12.5px] font-medium text-[var(--text-primary)]">
             AI activity log
           </span>
+          {!expanded && latestItem ? (
+            <span className="truncate text-[12px] text-[var(--text-muted)]">
+              · {latestItem.message}
+            </span>
+          ) : null}
         </div>
-        <span className="font-mono text-[11px] text-[var(--text-muted)]">
+        <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">
           {items.length} entries
         </span>
       </button>

@@ -2,7 +2,7 @@
 
 import React from "react";
 
-type BadgeVariant = "neutral" | "outline" | "success" | "warning" | "danger";
+type BadgeVariant = "neutral" | "outline" | "success" | "info" | "warning" | "danger";
 
 interface BadgeProps {
   children: React.ReactNode;
@@ -17,6 +17,8 @@ const VARIANT_CLASSES: Record<BadgeVariant, string> = {
     "bg-transparent text-[var(--text-secondary)] border border-[var(--border)]",
   success:
     "bg-[var(--status-success-bg)] text-[var(--status-success)] border border-[var(--status-success-border)]",
+  info:
+    "border border-blue-200/90 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300",
   warning:
     "bg-[var(--status-warning-bg)] text-[var(--status-warning)] border border-[var(--status-warning-border)]",
   danger:

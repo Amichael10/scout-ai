@@ -19,7 +19,7 @@ const themeInitScript = `
   try {
     var stored = localStorage.getItem('scout-theme');
     var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    var isDark = stored === 'dark' || ((!stored || stored === 'system') && prefersDark);
+    var isDark = !stored ? true : (stored === 'dark' || (stored === 'system' && prefersDark));
     if (isDark) document.documentElement.classList.add('dark');
     else document.documentElement.classList.remove('dark');
   } catch (e) {}
@@ -31,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${GeistSans.variable} ${GeistMono.variable} h-full antialiased`}
+      className={`dark ${GeistSans.variable} ${GeistMono.variable} h-full antialiased`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />

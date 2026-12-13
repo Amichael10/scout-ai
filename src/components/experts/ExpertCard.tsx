@@ -3,6 +3,8 @@
 import React from "react";
 import { ArrowUpRight, Bookmark, BookmarkCheck, Briefcase, ExternalLink, Flag, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
+import { ExpertAvatar } from "@/components/experts/ExpertAvatar";
+import { getScorePillClasses, getScoreVariant } from "@/lib/matching";
 import type { ExpertProfile } from "@/types/scout";
 
 interface ExpertCardProps {
@@ -24,8 +26,7 @@ export function ExpertCard({
   onToggleShortlist,
   onOpenProfile,
 }: ExpertCardProps) {
-  const scoreBadge =
-    expert.matchScore >= 88 ? "success" : expert.matchScore >= 72 ? "neutral" : "warning";
+  const scoreBadge = getScoreVariant(expert.matchScore);
 
   if (viewMode === "list") {
     return (
@@ -40,8 +41,9 @@ export function ExpertCard({
             checked={selected}
             onChange={() => onToggleSelect(expert.id)}
             aria-label={`Select ${expert.name}`}
-            className="mt-1 h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--action-primary)]"
+            className="mt-2 h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--action-primary)]"
           />
+          <ExpertAvatar name={expert.name} imageUrl={expert.imageUrl} size="md" />
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <button
@@ -123,7 +125,7 @@ export function ExpertCard({
       }`}
     >
       <div>
-        {/* Top row: selection + score */}
+        {/* Top row: selection + avatar + score */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-start gap-2.5">
             <input
@@ -131,8 +133,9 @@ export function ExpertCard({
               checked={selected}
               onChange={() => onToggleSelect(expert.id)}
               aria-label={`Select ${expert.name}`}
-              className="mt-1 h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--action-primary)]"
+              className="mt-1.5 h-4 w-4 rounded border-[var(--border-strong)] accent-[var(--action-primary)]"
             />
+            <ExpertAvatar name={expert.name} imageUrl={expert.imageUrl} size="md" />
             <div>
               <div className="flex items-center gap-1.5">
                 <button
@@ -154,10 +157,12 @@ export function ExpertCard({
           </div>
 
           <div className="shrink-0 text-right">
-            <span className="font-mono text-[14px] font-semibold text-[var(--text-primary)]">
+            <span
+              className={`inline-block rounded-md px-2 py-0.5 font-mono text-[13px] font-semibold ${getScorePillClasses(expert.matchScore)}`}
+            >
               {expert.matchScore}%
             </span>
-            <div className="text-[10.5px] text-[var(--text-muted)]">{expert.matchLabel}</div>
+            <div className="mt-1 text-[10.5px] text-[var(--text-muted)]">{expert.matchLabel}</div>
           </div>
         </div>
 

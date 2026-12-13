@@ -167,8 +167,9 @@ export interface ExpertProfile {
   flaggedForReview?: boolean;
   projectIds: string[];
   generatedByAI?: boolean;
+  imageUrl?: string;
   sourceUrl?: string;
-  sourceProvider?: "exa" | "firecrawl" | "demo";
+  sourceProvider?: "exa" | "firecrawl";
   enrichedSummary?: string;
 }
 
@@ -223,7 +224,6 @@ export interface ScoutSettings {
   workspace: {
     defaultView: "overview" | "projects" | "experts";
     timezone: string;
-    showDemoDisclaimer: boolean;
   };
   ai: {
     researchDepth: "focused" | "balanced" | "comprehensive";

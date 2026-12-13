@@ -7,6 +7,42 @@ export function scoreLabelFromNumber(score: number): string {
   return "Partial match";
 }
 
+export type ScoreBadgeVariant = "success" | "info" | "warning" | "danger";
+
+/** Maps a 0–100 match score to a semantic color tier for badges and pills. */
+export function getScoreVariant(score: number): ScoreBadgeVariant {
+  if (score >= 90) return "success";
+  if (score >= 80) return "info";
+  if (score >= 70) return "warning";
+  return "danger";
+}
+
+const SCORE_PILL_CLASSES: Record<ScoreBadgeVariant, string> = {
+  success:
+    "border border-[var(--status-success-border)] bg-[var(--status-success-bg)] text-[var(--status-success)]",
+  info:
+    "border border-blue-200/90 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/15 dark:text-blue-300",
+  warning:
+    "border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)] text-[var(--status-warning)]",
+  danger:
+    "border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger)]",
+};
+
+const SCORE_TEXT_CLASSES: Record<ScoreBadgeVariant, string> = {
+  success: "text-[var(--status-success)]",
+  info: "text-blue-700 dark:text-blue-300",
+  warning: "text-[var(--status-warning)]",
+  danger: "text-[var(--status-danger)]",
+};
+
+export function getScorePillClasses(score: number): string {
+  return SCORE_PILL_CLASSES[getScoreVariant(score)];
+}
+
+export function getScoreTextClasses(score: number): string {
+  return SCORE_TEXT_CLASSES[getScoreVariant(score)];
+}
+
 export function matchStrengthLabel(strength: MatchStrength): string {
   switch (strength) {
     case "strong":
