@@ -1,26 +1,251 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Scout AI Brand Identity v1 — Light Theme */
+  --bg-main: #fafaf8;
+  --bg-secondary: #f3f3f1;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f7f7f5;
+  --bg-elevated: #ffffff;
+
+  --text-primary: #171717;
+  --text-secondary: #777773;
+  --text-muted: #a3a39e;
+
+  --border: #e8e8e5;
+  --border-strong: #dadad6;
+
+  --action-primary: #171717;
+  --action-primary-hover: #242423;
+  --action-primary-text: #ffffff;
+
+  --scout-emerald: #10b981;
+  --scout-emerald-deep: #087f5b;
+
+  --status-success: #087f5b;
+  --status-success-bg: #eef7f3;
+  --status-success-border: #c5e6d7;
+
+  --status-warning: #8f5e20;
+  --status-warning-bg: #f9f3ea;
+  --status-warning-border: #eadbc4;
+
+  --status-danger: #9e3535;
+  --status-danger-bg: #faf0f0;
+  --status-danger-border: #ebd0d0;
+
+  --shadow-subtle: 0 1px 2px rgba(23, 23, 23, 0.04);
+  --shadow-card: 0 2px 10px rgba(23, 23, 23, 0.04), 0 1px 2px rgba(23, 23, 23, 0.03);
+  --shadow-popover: 0 10px 30px rgba(23, 23, 23, 0.08), 0 2px 6px rgba(23, 23, 23, 0.04);
+
+  --scout-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+html.dark {
+  /* Scout AI Brand Identity v1 — Dark Theme */
+  --bg-main: #151515;
+  --bg-secondary: #1b1b1b;
+  --bg-surface: #202020;
+  --bg-subtle: #1c1c1c;
+  --bg-elevated: #272727;
+
+  --text-primary: #f2f2ef;
+  --text-secondary: #a3a39e;
+  --text-muted: #777772;
+
+  --border: #30302e;
+  --border-strong: #3b3b38;
+
+  --action-primary: #f2f2ef;
+  --action-primary-hover: #e2e2dc;
+  --action-primary-text: #171717;
+
+  --scout-emerald: #10b981;
+  --scout-emerald-deep: #34d399;
+
+  --status-success: #34d399;
+  --status-success-bg: rgba(16, 185, 129, 0.14);
+  --status-success-border: rgba(16, 185, 129, 0.28);
+
+  --status-warning: #d49f54;
+  --status-warning-bg: rgba(143, 94, 32, 0.22);
+  --status-warning-border: rgba(212, 159, 84, 0.28);
+
+  --status-danger: #d97777;
+  --status-danger-bg: rgba(158, 53, 53, 0.22);
+  --status-danger-border: rgba(217, 119, 119, 0.28);
+
+  --shadow-subtle: 0 1px 2px rgba(0, 0, 0, 0.28);
+  --shadow-card: 0 4px 16px rgba(0, 0, 0, 0.28), 0 1px 3px rgba(0, 0, 0, 0.2);
+  --shadow-popover: 0 16px 40px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.32);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+* {
+  border-color: var(--border);
+}
+
+html,
+body {
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: var(--action-primary);
+  color: var(--action-primary-text);
+}
+
+:focus-visible {
+  outline: 2px solid var(--border-strong);
+  outline-offset: 2px;
+}
+
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border-strong);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+@keyframes subtle-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.animate-fade-in {
+  animation: subtle-fade-in 200ms var(--scout-ease) both;
+}
+
+@keyframes pulse-dot {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.animate-pulse-dot {
+  animation: pulse-dot 1.8s ease-in-out infinite;
+}
+
+/* Inflight-inspired animated ghost loader shimmer */
+@keyframes ghost-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.ghost-bar {
+  background: linear-gradient(
+    90deg,
+    #eaeae6 15%,
+    #d8d8d2 50%,
+    #eaeae6 85%
+  );
+  background-size: 200% 100%;
+  animation: ghost-shimmer 2s linear infinite;
+}
+
+html.dark .ghost-bar {
+  background: linear-gradient(
+    90deg,
+    #282826 15%,
+    #3a3a36 50%,
+    #282826 85%
+  );
+  background-size: 200% 100%;
+}
+
+/* Scout Brand Identity v1: Emerald signal scan sweep */
+@keyframes scout-scan-sweep {
+  0%,
+  8% {
+    transform: translateX(-10%);
+    opacity: 0;
+  }
+  16% {
+    opacity: 0.9;
+  }
+  52% {
+    transform: translateX(110%);
+    opacity: 0.9;
+  }
+  62%,
+  100% {
+    transform: translateX(115%);
+    opacity: 0;
+  }
+}
+
+.animate-scout-scan {
+  animation: scout-scan-sweep 5.6s var(--scout-ease) infinite;
+}
+
+/* Floating pin subtle glide for Inflight-style interactive bento card */
+@keyframes pin-float {
+  0%,
+  100% {
+    transform: translate(0px, 0px);
+  }
+  50% {
+    transform: translate(-4px, -3px);
+  }
+}
+
+.animate-pin-float {
+  animation: pin-float 4.2s var(--scout-ease) infinite;
+}
+
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee-scroll 26s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in,
+  .animate-pulse-dot,
+  .ghost-bar,
+  .animate-scout-scan,
+  .animate-pin-float,
+  .animate-marquee {
+    animation: none !important;
+  }
 }
