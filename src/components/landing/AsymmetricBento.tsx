@@ -205,7 +205,7 @@ export function AsymmetricBento() {
               <div className="mt-3 space-y-2 text-[11.5px]">
                 <div className="flex items-center gap-2 rounded-lg bg-emerald-500/10 px-2.5 py-2 text-emerald-700 dark:text-emerald-300">
                   <Check className="h-3.5 w-3.5 shrink-0" />
-                  <span>Verified: 11 yrs SME rails</span>
+                  <span>Cited: 11 yrs SME rails (sample)</span>
                 </div>
                 <motion.div
                   animate={{ opacity: [0.65, 1, 0.65] }}
@@ -223,7 +223,7 @@ export function AsymmetricBento() {
             Evidence vs. inference
           </h3>
           <p className="mt-1.5 px-3 text-[14px] leading-relaxed text-[var(--cal-muted)]">
-            Every recommendation separates verified career facts from screening gaps to confirm.
+            Every dossier separates source-cited facts, AI inferences, unverified claims, and missing info.
           </p>
         </motion.article>
 

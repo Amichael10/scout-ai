@@ -60,6 +60,7 @@ export const DiscoverExpertsRequestSchema = z.object({
     researchQuestions: z.array(z.string()),
   }),
   count: z.number().int().min(3).max(10).optional().default(6),
+  learnedConstraints: z.array(z.string()).optional(),
   byok: BYOKCredentialsSchema.optional(),
 });
 
@@ -95,9 +96,13 @@ export const GeneratedExpertSchema = z.object({
       z.object({
         criterion: z.string(),
         strength: z.enum(["strong", "good", "partial", "gap"]),
+        score: z.number().int().min(0).max(40).optional(),
+        maxScore: z.number().int().min(5).max(40).optional(),
         summary: z.string(),
         verifiedEvidence: z.array(z.string()),
         aiInferred: z.array(z.string()),
+        unverifiedClaims: z.array(z.string()).optional(),
+        missingInfo: z.array(z.string()).optional(),
         missingOrUnverified: z.array(z.string()),
       })
     )

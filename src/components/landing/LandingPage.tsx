@@ -229,10 +229,10 @@ export function LandingPage() {
                 <span className="inline-flex h-[1.95em] w-[1.95em] shrink-0 items-center justify-center rounded-[0.48em] bg-emerald-600 text-white shadow-sm">
                   <ShieldCheck className="h-[1.12em] w-[1.12em]" strokeWidth={2.3} />
                 </span>
-                <span>Verified</span>
+                <span>Source-cited</span>
                 <span className="hidden items-center gap-[0.34em] border-l border-[var(--cal-line)] py-[0.14em] pl-[0.52em] font-mono text-[0.88em] text-[var(--cal-muted)] sm:inline-flex">
                   <span className="h-[0.44em] w-[0.44em] rounded-full bg-emerald-500 animate-pulse-dot" />
-                  <span>Cited</span>
+                  <span>Checked</span>
                 </span>
               </span>{" "}
               the right experts.

@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Ban,
   Bookmark,
   BookmarkCheck,
   Briefcase,
@@ -15,14 +16,20 @@ import {
   MapPin,
   MessageSquarePlus,
   RefreshCw,
+  RotateCcw,
   X,
 } from "lucide-react";
 import { useScout } from "@/context/ScoutContext";
 import { Badge } from "@/components/ui/Badge";
 import { ExpertAvatar } from "@/components/experts/ExpertAvatar";
 import { MatchExplanation } from "@/components/experts/MatchExplanation";
-import { getScorePillClasses } from "@/lib/matching";
-import type { ExpertProfile } from "@/types/scout";
+import {
+  DISMISS_REASON_LABELS,
+  evaluateExpertsForCriteria,
+  getExpertProvenance,
+  getScorePillClasses,
+} from "@/lib/matching";
+import type { DismissReason, ExpertProfile } from "@/types/scout";
 
 export function ExpertProfilePanel() {
   const { inspectedExpertId, setInspectedExpertId, experts } = useScout();
@@ -42,7 +49,7 @@ export function ExpertProfilePanel() {
   return <ExpertProfilePanelBody key={expert.id} expert={expert} />;
 }
 
-function ExpertProfilePanelBody({ expert }: { expert: ExpertProfile }) {
+function ExpertProfilePanelBody({ expert: rawExpert }: { expert: ExpertProfile }) {
   const router = useRouter();
   const {
     setInspectedExpertId,
@@ -53,6 +60,9 @@ function ExpertProfilePanelBody({ expert }: { expert: ExpertProfile }) {
     addToShortlist,
     removeFromShortlist,
     toggleExpertFlag,
+    challengeCriterionScore,
+    dismissExpertFromProject,
+    restoreExpertToProject,
     updateExpertEnrichment,
     saveExpertScreeningQuestions,
     ensureOutreachDraft,
@@ -62,11 +72,27 @@ function ExpertProfilePanelBody({ expert }: { expert: ExpertProfile }) {
   const [activeTab, setActiveTab] = useState<"why" | "profile" | "screening">("why");
   const [generatingQuestions, setGeneratingQuestions] = useState(false);
   const [enriching, setEnriching] = useState(false);
-  const [questions, setQuestions] = useState<string[]>(expert.defaultScreeningQuestions);
+  const [questions, setQuestions] = useState<string[]>(rawExpert.defaultScreeningQuestions);
   const [questionsError, setQuestionsError] = useState<string | null>(null);
+  const [dismissOpen, setDismissOpen] = useState(false);
+  const [dismissReason, setDismissReason] = useState<DismissReason>("wrong_subsector");
+  const [dismissNote, setDismissNote] = useState("");
+  const [dismissRule, setDismissRule] = useState("");
 
-  const shortlisted = isShortlisted(expert.id);
-  const primaryProject = projects[0];
+  const ownerProject =
+    projects.find((p) => p.expertIds.includes(rawExpert.id)) ?? projects[0];
+  const expert = ownerProject
+    ? evaluateExpertsForCriteria([rawExpert], ownerProject.criteria, {
+        learnedConstraints: ownerProject.learnedConstraints,
+      })[0]
+    : rawExpert;
+
+  const provenance = getExpertProvenance(expert);
+  const isDismissed = Boolean(
+    ownerProject?.dismissedExpertIds?.includes(expert.id)
+  );
+  const shortlisted = isShortlisted(expert.id, ownerProject?.id);
+  const primaryProject = ownerProject;
 
   const handleGenerateQuestions = async () => {
     setGeneratingQuestions(true);
@@ -154,6 +180,10 @@ function ExpertProfilePanelBody({ expert }: { expert: ExpertProfile }) {
                   {expert.name}
                 </h2>
                 {expert.flaggedForReview ? <Badge variant="warning">Flagged for review</Badge> : null}
+                {isDismissed ? <Badge variant="danger">Marked not relevant</Badge> : null}
+                <Badge variant={provenance.kind === "exa" || provenance.kind === "firecrawl" ? "success" : "outline"}>
+                  {provenance.shortLabel}
+                </Badge>
               </div>
               <p className="mt-0.5 text-[13.5px] text-[var(--text-secondary)]">
                 {expert.title} · {expert.company}
@@ -280,7 +310,98 @@ function ExpertProfilePanelBody({ expert }: { expert: ExpertProfile }) {
               <Flag className="h-3.5 w-3.5" />
               <span>{expert.flaggedForReview ? "Flagged" : "Flag"}</span>
             </button>
+
+            {ownerProject ? (
+              isDismissed ? (
+                <button
+                  type="button"
+                  onClick={() => restoreExpertToProject(ownerProject.id, expert.id)}
+                  className="inline-flex items-center gap-1.5 rounded-none border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--status-success)]"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Restore match</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setDismissOpen((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 rounded-none border px-2.5 py-1.5 text-[12.5px] transition-colors ${
+                    dismissOpen
+                      ? "border-[var(--status-danger-border)] bg-[var(--status-danger-bg)] text-[var(--status-danger)]"
+                      : "border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:border-[var(--status-danger-border)] hover:text-[var(--status-danger)]"
+                  }`}
+                >
+                  <Ban className="h-3.5 w-3.5" />
+                  <span>Not relevant</span>
+                </button>
+              )
+            ) : null}
           </div>
+
+          {dismissOpen && ownerProject ? (
+            <div className="mt-3 space-y-2.5 border border-[var(--status-danger-border)] bg-[var(--status-danger-bg)]/50 p-3.5 animate-fade-in">
+              <div className="text-[12px] font-semibold text-[var(--text-primary)]">
+                Why isn&apos;t {expert.name} relevant? (Scout learns from this within the current project)
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {(Object.keys(DISMISS_REASON_LABELS) as DismissReason[]).map((reasonKey) => (
+                  <button
+                    key={reasonKey}
+                    type="button"
+                    onClick={() => setDismissReason(reasonKey)}
+                    className={`cursor-pointer border px-2 py-1 text-[11px] transition-colors ${
+                      dismissReason === reasonKey
+                        ? "border-[var(--status-danger)] bg-[var(--status-danger-bg)] font-semibold text-[var(--status-danger)]"
+                        : "border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                    }`}
+                  >
+                    {DISMISS_REASON_LABELS[reasonKey]}
+                  </button>
+                ))}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <input
+                  type="text"
+                  value={dismissNote}
+                  onChange={(e) => setDismissNote(e.target.value)}
+                  placeholder="Details (e.g. Consumer app PM, no B2B POS rails)"
+                  className="h-8 border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--text-primary)] focus:outline-none"
+                />
+                <input
+                  type="text"
+                  value={dismissRule}
+                  onChange={(e) => setDismissRule(e.target.value)}
+                  placeholder="Optional rule (e.g. Exclude consumer-only fintechs)"
+                  className="h-8 border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--text-primary)] focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDismissOpen(false)}
+                  className="cursor-pointer border border-[var(--border)] bg-[var(--bg-surface)] px-3 py-1 text-[11.5px] text-[var(--text-secondary)]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    dismissExpertFromProject({
+                      projectId: ownerProject.id,
+                      expertId: expert.id,
+                      reason: dismissReason,
+                      note: dismissNote,
+                      learnedRule: dismissRule,
+                    });
+                    setDismissOpen(false);
+                  }}
+                  className="cursor-pointer bg-[var(--status-danger)] px-3 py-1 text-[11.5px] font-medium text-white hover:opacity-90"
+                >
+                  Dismiss &amp; update project rules
+                </button>
+              </div>
+            </div>
+          ) : null}
 
           {/* Sub-navigation */}
           <div className="mt-4 flex gap-1 border-t border-[var(--border)] pt-3">
@@ -309,7 +430,18 @@ function ExpertProfilePanelBody({ expert }: { expert: ExpertProfile }) {
 
         {/* Scrollable body */}
         <div className="flex-1 overflow-y-auto px-6 py-5">
-          {activeTab === "why" ? <MatchExplanation expert={expert} /> : null}
+          {activeTab === "why" ? (
+            <MatchExplanation
+              expert={expert}
+              onChallengeCriterion={(payload) =>
+                challengeCriterionScore({
+                  expertId: expert.id,
+                  projectId: ownerProject?.id,
+                  ...payload,
+                })
+              }
+            />
+          ) : null}
 
           {activeTab === "profile" ? (
             <div className="space-y-6">
@@ -377,7 +509,7 @@ function ExpertProfilePanelBody({ expert }: { expert: ExpertProfile }) {
                 </div>
                 <div className="rounded-xl border border-[var(--border)] bg-[var(--bg-surface)] p-4">
                   <h4 className="text-[12px] font-medium uppercase tracking-[0.06em] text-[var(--text-muted)]">
-                    Verified skills
+                    {provenance.skillsHeading}
                   </h4>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     {expert.skills.map((skill) => (

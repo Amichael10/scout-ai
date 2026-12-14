@@ -150,7 +150,7 @@ const RIGHT_NODES: SyncNode[] = [
   {
     id: "evidence",
     label: "Evidence & Gaps",
-    sub: "Verified vs. inferred",
+    sub: "Cited vs. inferred vs. missing",
     y: 222,
     centerY: 222,
     topPct: "52.86%",

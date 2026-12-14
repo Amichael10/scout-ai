@@ -330,7 +330,7 @@ export function HeroProductWindow({ preset }: { preset: StudyPreset }) {
                         <div className="flex items-center justify-between pb-1">
                           <div className="flex items-center gap-2 text-[12.5px] font-medium text-[var(--cal-muted)]">
                             <Search className="h-3.5 w-3.5" />
-                            <span>Top ranked experts · click to inspect</span>
+                            <span>Top ranked experts · sample preview</span>
                           </div>
                           <span className="font-mono text-[11px] text-[var(--cal-muted)]">
                             3 shortlisted
@@ -405,7 +405,7 @@ export function HeroProductWindow({ preset }: { preset: StudyPreset }) {
                         <div className="mt-3.5 space-y-2.5 text-[11.5px]">
                           <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/8 p-2.5">
                             <div className="font-semibold text-emerald-700 dark:text-emerald-300">
-                              Verified evidence
+                              Sample cited evidence
                             </div>
                             <ul className="mt-1 space-y-1 text-[var(--cal-body)]">
                               {selectedCandidate.verified.map((v) => (

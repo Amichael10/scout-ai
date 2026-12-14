@@ -11,7 +11,11 @@ import {
   SEED_SHORTLIST,
 } from "@/lib/seed-data";
 import { DEFAULT_PROVIDERS_STATE, normalizeProviderModel } from "@/lib/ai-providers";
-import { evaluateExpertsForCriteria, scoreLabelFromNumber } from "@/lib/matching";
+import {
+  DISMISS_REASON_LABELS,
+  evaluateExpertsForCriteria,
+  scoreLabelFromNumber,
+} from "@/lib/matching";
 import { authClient } from "@/lib/auth/client";
 import { getSupabaseBrowserClient, isSupabaseConfigured } from "@/lib/supabase";
 import type {
@@ -19,9 +23,11 @@ import type {
   AIProviderId,
   AuthUser,
   BYOKCredentials,
+  DismissReason,
   ExpertProfile,
   OutreachApprovalStatus,
   OutreachDraft,
+  ProjectFeedbackEntry,
   ResearchCriteria,
   ResearchProject,
   ScoutSettings,
@@ -122,6 +128,24 @@ interface ScoutContextValue extends PersistedWorkspaceState {
   ) => void;
 
   toggleExpertFlag: (expertId: string) => void;
+  challengeCriterionScore: (input: {
+    expertId: string;
+    projectId?: string;
+    criterionName: string;
+    status: "confirmed" | "challenged";
+    adjustedScore?: number;
+    note?: string;
+    learnedRule?: string;
+  }) => void;
+  dismissExpertFromProject: (input: {
+    projectId: string;
+    expertId: string;
+    reason: DismissReason;
+    note?: string;
+    learnedRule?: string;
+  }) => void;
+  restoreExpertToProject: (projectId: string, expertId: string) => void;
+  rerunDiscoveryWithFeedback: (projectId: string) => Promise<void>;
   isShortlisted: (expertId: string, projectId?: string) => boolean;
   addToShortlist: (expertId: string, projectId?: string) => void;
   removeFromShortlist: (expertId: string, projectId?: string) => void;
@@ -943,6 +967,7 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
               researchQuestions: target.criteria.researchQuestions,
             },
             count: 6,
+            learnedConstraints: target.learnedConstraints,
             byok: activeByok,
           }),
         });
@@ -1534,6 +1559,442 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
     [pushToast]
   );
 
+  const challengeCriterionScore = useCallback(
+    (input: {
+      expertId: string;
+      projectId?: string;
+      criterionName: string;
+      status: "confirmed" | "challenged";
+      adjustedScore?: number;
+      note?: string;
+      learnedRule?: string;
+    }) => {
+      const nowIso = new Date().toISOString();
+      const trimmedRule = input.learnedRule?.trim();
+
+      setState((prev) => {
+        const targetExpert = prev.experts.find((e) => e.id === input.expertId);
+        if (!targetExpert) return prev;
+
+        const targetProjectId = input.projectId || targetExpert.projectIds[0];
+        const targetProject = prev.projects.find((p) => p.id === targetProjectId);
+
+        const nextExperts = prev.experts.map((e) => {
+          if (e.id !== input.expertId) return e;
+          const updatedBreakdown = e.whyMatch.criteriaBreakdown.map((item) => {
+            if (item.criterion !== input.criterionName) return item;
+            return {
+              ...item,
+              userOverride: {
+                status: input.status,
+                adjustedScore: input.adjustedScore,
+                note: input.note?.trim() || undefined,
+                updatedAt: nowIso,
+              },
+            };
+          });
+
+          const candidateWithOverride: ExpertProfile = {
+            ...e,
+            whyMatch: {
+              ...e.whyMatch,
+              criteriaBreakdown: updatedBreakdown,
+            },
+          };
+
+          if (targetProject) {
+            return evaluateExpertsForCriteria([candidateWithOverride], targetProject.criteria, {
+              learnedConstraints: trimmedRule
+                ? Array.from(new Set([...(targetProject.learnedConstraints ?? []), trimmedRule]))
+                : targetProject.learnedConstraints,
+            })[0];
+          }
+          return candidateWithOverride;
+        });
+
+        const nextProjects = prev.projects.map((p) => {
+          if (p.id !== targetProjectId) return p;
+          const updatedConstraints = trimmedRule
+            ? Array.from(new Set([...(p.learnedConstraints ?? []), trimmedRule]))
+            : p.learnedConstraints;
+          const updatedExclusions = trimmedRule
+            ? Array.from(new Set([...p.criteria.exclusionCriteria, trimmedRule]))
+            : p.criteria.exclusionCriteria;
+
+          const feedbackItem: ProjectFeedbackEntry = {
+            id: `fb-${Date.now()}`,
+            expertId: input.expertId,
+            expertName: targetExpert.name,
+            kind: "criterion_challenged",
+            criterion: input.criterionName,
+            note:
+              input.note?.trim() ||
+              `${input.status === "challenged" ? "Challenged" : "Confirmed"} "${input.criterionName}"${
+                input.adjustedScore !== undefined ? ` (${input.adjustedScore} pts)` : ""
+              }.`,
+            learnedRule: trimmedRule || undefined,
+            createdAt: "Just now",
+          };
+
+          return {
+            ...p,
+            updatedAt: "Just now",
+            learnedConstraints: updatedConstraints,
+            criteria: {
+              ...p.criteria,
+              exclusionCriteria: updatedExclusions,
+            },
+            feedbackLog: [feedbackItem, ...(p.feedbackLog ?? [])],
+            activityLog: [
+              ...p.activityLog,
+              {
+                id: `act-${Date.now()}`,
+                timestamp: formatNowTime(),
+                stepNumber: "05",
+                message: `${
+                  input.status === "challenged" ? "Reviewer challenged" : "Reviewer confirmed"
+                } ${targetExpert.name}'s "${input.criterionName}" score.`,
+                detail: trimmedRule
+                  ? `Learned project rule: "${trimmedRule}"`
+                  : input.note?.trim() || undefined,
+                kind: input.status === "challenged" ? ("warning" as const) : ("approval" as const),
+              },
+            ],
+          };
+        });
+
+        return {
+          ...prev,
+          experts: nextExperts,
+          projects: nextProjects,
+        };
+      });
+
+      pushToast({
+        title:
+          input.status === "challenged"
+            ? "Score override & correction saved"
+            : "Criterion confirmed",
+        description: trimmedRule
+          ? `Added project rule: "${trimmedRule}"`
+          : "Match score updated immediately from criterion weights.",
+        variant: "success",
+      });
+    },
+    [pushToast]
+  );
+
+  const dismissExpertFromProject = useCallback(
+    (input: {
+      projectId: string;
+      expertId: string;
+      reason: DismissReason;
+      note?: string;
+      learnedRule?: string;
+    }) => {
+      const reasonLabel = DISMISS_REASON_LABELS[input.reason];
+      const cleanedRule =
+        input.learnedRule?.trim() ||
+        (input.note?.trim() ? `Avoid: ${input.note.trim()}` : `Avoid: ${reasonLabel}`);
+
+      setState((prev) => {
+        const expert = prev.experts.find((e) => e.id === input.expertId);
+        const project = prev.projects.find((p) => p.id === input.projectId);
+        if (!expert || !project) return prev;
+
+        const alreadyDismissed = (project.dismissedExpertIds ?? []).includes(input.expertId);
+        const nextDismissed = alreadyDismissed
+          ? project.dismissedExpertIds ?? []
+          : [...(project.dismissedExpertIds ?? []), input.expertId];
+
+        const nextConstraints = Array.from(
+          new Set([...(project.learnedConstraints ?? []), cleanedRule])
+        );
+        const nextExclusions = Array.from(
+          new Set([...project.criteria.exclusionCriteria, cleanedRule])
+        );
+
+        const nextShortlist = prev.shortlist.filter(
+          (s) => !(s.projectId === input.projectId && s.expertId === input.expertId)
+        );
+        const removedShortlistCount = prev.shortlist.length - nextShortlist.length;
+
+        const feedbackItem: ProjectFeedbackEntry = {
+          id: `fb-${Date.now()}`,
+          expertId: input.expertId,
+          expertName: expert.name,
+          kind: "dismissed",
+          reason: input.reason,
+          note: input.note?.trim() || reasonLabel,
+          learnedRule: cleanedRule,
+          createdAt: "Just now",
+        };
+
+        return {
+          ...prev,
+          shortlist: nextShortlist,
+          projects: prev.projects.map((p) =>
+            p.id !== input.projectId
+              ? p
+              : {
+                  ...p,
+                  updatedAt: "Just now",
+                  shortlistedCount: Math.max(0, p.shortlistedCount - removedShortlistCount),
+                  dismissedExpertIds: nextDismissed,
+                  learnedConstraints: nextConstraints,
+                  criteria: {
+                    ...p.criteria,
+                    exclusionCriteria: nextExclusions,
+                  },
+                  feedbackLog: [feedbackItem, ...(p.feedbackLog ?? [])],
+                  activityLog: [
+                    ...p.activityLog,
+                    {
+                      id: `act-${Date.now()}`,
+                      timestamp: formatNowTime(),
+                      stepNumber: "05",
+                      message: `Marked ${expert.name} as not relevant (${reasonLabel}).`,
+                      detail: `Learned constraint for this project: "${cleanedRule}". Remaining experts re-ranked.`,
+                      kind: "warning",
+                    },
+                  ],
+                }
+          ),
+        };
+      });
+
+      pushToast({
+        title: "Marked not relevant",
+        description: `Learned rule applied to this project: "${cleanedRule}"`,
+        variant: "warning",
+      });
+    },
+    [pushToast]
+  );
+
+  const restoreExpertToProject = useCallback(
+    (projectId: string, expertId: string) => {
+      setState((prev) => {
+        const expert = prev.experts.find((e) => e.id === expertId);
+        if (!expert) return prev;
+        return {
+          ...prev,
+          projects: prev.projects.map((p) =>
+            p.id !== projectId
+              ? p
+              : {
+                  ...p,
+                  updatedAt: "Just now",
+                  dismissedExpertIds: (p.dismissedExpertIds ?? []).filter((id) => id !== expertId),
+                  feedbackLog: [
+                    {
+                      id: `fb-${Date.now()}`,
+                      expertId,
+                      expertName: expert.name,
+                      kind: "restored",
+                      note: "Restored to active project candidates.",
+                      createdAt: "Just now",
+                    },
+                    ...(p.feedbackLog ?? []),
+                  ],
+                  activityLog: [
+                    ...p.activityLog,
+                    {
+                      id: `act-${Date.now()}`,
+                      timestamp: formatNowTime(),
+                      stepNumber: "05",
+                      message: `Restored ${expert.name} to active evaluation pool.`,
+                      kind: "info",
+                    },
+                  ],
+                }
+          ),
+        };
+      });
+      pushToast({ title: "Candidate restored", variant: "success" });
+    },
+    [pushToast]
+  );
+
+  const rerunDiscoveryWithFeedback = useCallback(
+    async (projectId: string) => {
+      const target = state.projects.find((p) => p.id === projectId);
+      if (!target) return;
+
+      setState((prev) => ({
+        ...prev,
+        projects: prev.projects.map((p) =>
+          p.id !== projectId
+            ? p
+            : {
+                ...p,
+                status: "running",
+                progress: 45,
+                updatedAt: "Just now",
+                activityLog: [
+                  ...p.activityLog,
+                  {
+                    id: `act-${Date.now()}-rerun`,
+                    timestamp: formatNowTime(),
+                    stepNumber: "03",
+                    message: `Re-running discovery with ${p.learnedConstraints?.length ?? 0} human feedback rules...`,
+                    detail: p.learnedConstraints?.slice(0, 3).join(" · "),
+                    kind: "discovery",
+                  },
+                ],
+              }
+        ),
+      }));
+
+      try {
+        const res = await fetch("/api/ai/discover-experts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            projectId: target.id,
+            title: target.title,
+            criteria: {
+              objective: target.criteria.objective,
+              geography: target.criteria.geography,
+              industries: target.criteria.industries,
+              targetProfiles: target.criteria.targetProfiles,
+              experienceRequirements: target.criteria.experienceRequirements,
+              minYearsExperience: target.criteria.minYearsExperience,
+              exclusionCriteria: target.criteria.exclusionCriteria,
+              researchQuestions: target.criteria.researchQuestions,
+            },
+            count: 5,
+            learnedConstraints: target.learnedConstraints,
+            byok: activeByok,
+          }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.error || "Discovery re-run failed.");
+        }
+
+        const existingNames = new Set(
+          state.experts
+            .filter((e) => target.expertIds.includes(e.id))
+            .map((e) => e.name.toLowerCase())
+        );
+
+        const freshExperts: ExpertProfile[] = data.experts
+          .filter((raw: { name: string }) => !existingNames.has(raw.name.toLowerCase()))
+          .map(
+            (
+              raw: {
+                name: string;
+                title: string;
+                company: string;
+                previousCompany?: string;
+                location: string;
+                country: string;
+                yearsExperience: number;
+                industries: string[];
+                skills: string[];
+                matchScore: number;
+                oneLineSummary: string;
+                bio: string;
+                careerHistory: ExpertProfile["careerHistory"];
+                recommendation: string;
+                uncertaintyNote: string;
+                criteriaBreakdown: ExpertProfile["whyMatch"]["criteriaBreakdown"];
+                researchRelevance: string;
+                informationGaps: string[];
+                defaultScreeningQuestions: string[];
+                imageUrl?: string;
+                sourceUrl?: string;
+                sourceProvider?: "exa" | "firecrawl";
+              },
+              idx: number
+            ) => ({
+              id: `exp-${projectId}-r-${idx}-${Date.now()}`,
+              name: raw.name,
+              title: raw.title,
+              company: raw.company,
+              previousCompany: raw.previousCompany,
+              location: raw.location,
+              country: raw.country,
+              yearsExperience: raw.yearsExperience,
+              industries: raw.industries,
+              skills: raw.skills,
+              matchScore: raw.matchScore,
+              matchLabel: scoreLabelFromNumber(raw.matchScore),
+              oneLineSummary: raw.oneLineSummary,
+              bio: raw.bio,
+              careerHistory: raw.careerHistory,
+              whyMatch: {
+                recommendation: raw.recommendation,
+                uncertaintyNote: raw.uncertaintyNote,
+                criteriaBreakdown: raw.criteriaBreakdown,
+              },
+              researchRelevance: raw.researchRelevance,
+              informationGaps: raw.informationGaps,
+              defaultScreeningQuestions: raw.defaultScreeningQuestions,
+              projectIds: [projectId],
+              generatedByAI: data.mode === "live_ai",
+              imageUrl: raw.imageUrl,
+              sourceUrl: raw.sourceUrl,
+              sourceProvider: raw.sourceProvider,
+            })
+          );
+
+        setState((prev) => ({
+          ...prev,
+          experts: [...freshExperts, ...prev.experts],
+          projects: prev.projects.map((p) => {
+            if (p.id !== projectId) return p;
+            const mergedIds = [...freshExperts.map((e) => e.id), ...p.expertIds];
+            return {
+              ...p,
+              status: "completed",
+              progress: 100,
+              updatedAt: "Just now",
+              discoveredCount: mergedIds.length,
+              expertIds: mergedIds,
+              findingsSummary: data.findingsSummary?.length ? data.findingsSummary : p.findingsSummary,
+              aiProviderUsed: data.modelLabel,
+              workflowSteps: p.workflowSteps.map((s) => ({
+                ...s,
+                status: "completed" as const,
+                detail: "Refined with project feedback",
+              })),
+              activityLog: [
+                ...p.activityLog,
+                {
+                  id: `act-${Date.now()}-refreshed`,
+                  timestamp: formatNowTime(),
+                  stepNumber: "06",
+                  message: `Added ${freshExperts.length} refined candidates using learned exclusions.`,
+                  detail: data.modelLabel,
+                  kind: "approval",
+                },
+              ],
+            };
+          }),
+        }));
+
+        pushToast({
+          title: `Discovered ${freshExperts.length} refined candidates`,
+          description: "Exclusions & criterion corrections were applied.",
+          variant: "success",
+        });
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Failed to re-run discovery.";
+        setState((prev) => ({
+          ...prev,
+          projects: prev.projects.map((p) =>
+            p.id === projectId ? { ...p, status: "completed", progress: 100 } : p
+          ),
+        }));
+        pushToast({ title: "Feedback re-run failed", description: msg, variant: "error" });
+      }
+    },
+    [state.projects, state.experts, activeByok, pushToast]
+  );
+
   const updateExpertEnrichment = useCallback(
     (expertId: string, enrichedSummary: string, imageUrl?: string) => {
       setState((prev) => ({
@@ -1890,6 +2351,10 @@ export function ScoutProvider({ children }: { children: React.ReactNode }) {
     advanceWorkflowStep,
     resolveClarification,
     toggleExpertFlag,
+    challengeCriterionScore,
+    dismissExpertFromProject,
+    restoreExpertToProject,
+    rerunDiscoveryWithFeedback,
     isShortlisted,
     addToShortlist,
     removeFromShortlist,

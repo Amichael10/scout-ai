@@ -21,6 +21,7 @@ export async function POST(request: Request) {
       title: parsed.data.title,
       criteria: parsed.data.criteria,
       count: parsed.data.count,
+      learnedConstraints: parsed.data.learnedConstraints,
       byok: parsed.data.byok,
     });
     const validated = DiscoverExpertsResponseSchema.parse(result);

@@ -99,7 +99,7 @@ export const SEED_EXPERTS: ExpertProfile[] = [
           strength: "strong",
           summary: "Has extensive experience across traditional Nigerian banking and modern digital payments.",
           verifiedEvidence: [
-            "11 years in Nigerian financial services and digital payments (Demo Profile Record).",
+            "11 years in Nigerian financial services and digital payments (Sample Template Record).",
             "Senior product leadership roles at both a Tier-1 commercial bank and a leading PSP.",
           ],
           aiInferred: [

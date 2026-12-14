@@ -103,6 +103,33 @@ export interface ClarificationQuestion {
   customResponse?: string;
 }
 
+export type DismissReason =
+  | "wrong_subsector"
+  | "too_junior"
+  | "lacks_operator_depth"
+  | "geography_mismatch"
+  | "conflict_or_competitor"
+  | "other";
+
+export interface CriterionOverride {
+  status: "confirmed" | "challenged";
+  adjustedScore?: number;
+  note?: string;
+  updatedAt: string;
+}
+
+export interface ProjectFeedbackEntry {
+  id: string;
+  expertId: string;
+  expertName: string;
+  kind: "dismissed" | "criterion_challenged" | "restored";
+  reason?: DismissReason;
+  criterion?: string;
+  note: string;
+  learnedRule?: string;
+  createdAt: string;
+}
+
 export interface ResearchProject {
   id: string;
   title: string;
@@ -119,6 +146,9 @@ export interface ResearchProject {
   activityLog: AIActivityItem[];
   clarification?: ClarificationQuestion;
   expertIds: string[];
+  dismissedExpertIds?: string[];
+  learnedConstraints?: string[];
+  feedbackLog?: ProjectFeedbackEntry[];
   findingsSummary?: string[];
   aiProviderUsed?: string;
 }
@@ -126,10 +156,15 @@ export interface ResearchProject {
 export interface CriterionEvaluation {
   criterion: string;
   strength: MatchStrength;
+  score?: number;
+  maxScore?: number;
   summary: string;
   verifiedEvidence: string[];
   aiInferred: string[];
+  unverifiedClaims?: string[];
+  missingInfo?: string[];
   missingOrUnverified: string[];
+  userOverride?: CriterionOverride;
 }
 
 export interface CareerEntry {

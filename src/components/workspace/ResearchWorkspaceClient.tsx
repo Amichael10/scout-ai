@@ -6,6 +6,7 @@ import {
   AlertCircle,
   ArrowRight,
   ArrowUpRight,
+  Ban,
   Bookmark,
   BookmarkCheck,
   Check,
@@ -15,6 +16,7 @@ import {
   Edit3,
   Pause,
   Play,
+  RefreshCw,
   RotateCcw,
   ShieldAlert,
   Sparkles,
@@ -23,15 +25,19 @@ import {
 } from "lucide-react";
 import { useScout } from "@/context/ScoutContext";
 import { Badge } from "@/components/ui/Badge";
-import { getScorePillClasses } from "@/lib/matching";
 import { ConfirmationDialog } from "@/components/ui/ConfirmationDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { WorkflowTimeline } from "@/components/workspace/WorkflowTimeline";
 import { AIActivityFeed } from "@/components/workspace/AIActivityFeed";
 import { CriteriaEditor } from "@/components/research/CriteriaEditor";
 import { ExpertAvatar } from "@/components/experts/ExpertAvatar";
-import { evaluateExpertsForCriteria } from "@/lib/matching";
-import type { ResearchCriteria } from "@/types/scout";
+import {
+  DISMISS_REASON_LABELS,
+  evaluateExpertsForCriteria,
+  getExpertCertaintySummary,
+  getScorePillClasses,
+} from "@/lib/matching";
+import type { DismissReason, ResearchCriteria } from "@/types/scout";
 
 export function ResearchWorkspaceClient({ projectId }: { projectId: string }) {
   const {
@@ -41,6 +47,9 @@ export function ResearchWorkspaceClient({ projectId }: { projectId: string }) {
     outreachDrafts,
     activeProviderLabel,
     runLiveDiscoveryForProject,
+    rerunDiscoveryWithFeedback,
+    dismissExpertFromProject,
+    restoreExpertToProject,
     pauseWorkflow,
     resumeWorkflow,
     cancelResearch,
@@ -66,6 +75,11 @@ export function ResearchWorkspaceClient({ projectId }: { projectId: string }) {
   const [draftCriteria, setDraftCriteria] = useState<ResearchCriteria | null>(null);
   const [showFullBrief, setShowFullBrief] = useState(false);
   const [pipelineExpanded, setPipelineExpanded] = useState(false);
+  const [dismissTargetId, setDismissTargetId] = useState<string | null>(null);
+  const [dismissReason, setDismissReason] = useState<DismissReason>("wrong_subsector");
+  const [dismissNote, setDismissNote] = useState("");
+  const [dismissedTrayOpen, setDismissedTrayOpen] = useState(false);
+  const [rerunningFeedback, setRerunningFeedback] = useState(false);
 
   // Trigger real AI discovery once when a new project has no discovered experts yet
   useEffect(() => {
@@ -100,8 +114,24 @@ export function ResearchWorkspaceClient({ projectId }: { projectId: string }) {
           | "strict_inclusion"
           | "broad_digital"
           | undefined) ?? "balanced",
+      learnedConstraints: project.learnedConstraints,
     });
   }, [project, experts]);
+
+  const dismissedIdSet = useMemo(
+    () => new Set(project?.dismissedExpertIds ?? []),
+    [project?.dismissedExpertIds]
+  );
+
+  const activeProjectExperts = useMemo(
+    () => rankedProjectExperts.filter((e) => !dismissedIdSet.has(e.id)),
+    [rankedProjectExperts, dismissedIdSet]
+  );
+
+  const dismissedProjectExperts = useMemo(
+    () => rankedProjectExperts.filter((e) => dismissedIdSet.has(e.id)),
+    [rankedProjectExperts, dismissedIdSet]
+  );
 
   if (!project) {
     return (
@@ -320,7 +350,7 @@ export function ResearchWorkspaceClient({ projectId }: { projectId: string }) {
           ) : null}
 
           {/* GUIDED NEXT STEPS WHEN WORKFLOW IS COMPLETE (makes post-step-06 unmistakable) */}
-          {project.status === "completed" && rankedProjectExperts.length > 0 ? (
+          {project.status === "completed" && activeProjectExperts.length > 0 ? (
             <section className="overflow-hidden rounded-2xl border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-[var(--shadow-subtle)]">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] bg-[var(--bg-subtle)]/70 px-5 py-3.5">
                 <div className="flex items-center gap-2">
@@ -336,7 +366,7 @@ export function ResearchWorkspaceClient({ projectId }: { projectId: string }) {
                       type="button"
                       onClick={() =>
                         bulkAddToShortlist(
-                          rankedProjectExperts.slice(0, 3).map((e) => e.id),
+                          activeProjectExperts.slice(0, 3).map((e) => e.id),
                           project.id
                         )
                       }
@@ -436,20 +466,66 @@ export function ResearchWorkspaceClient({ projectId }: { projectId: string }) {
                   </h2>
                 </div>
                 <p className="mt-0.5 text-[12px] text-[var(--text-secondary)]">
-                  Click any candidate to inspect verified evidence, AI inferences, and screening questions.
+                  Click any candidate to inspect point breakdown, certainty gaps, or challenge Scout&apos;s reasoning.
                 </p>
               </div>
               <Link
                 href="/experts"
                 className="inline-flex items-center gap-1 text-[12.5px] font-medium text-[var(--text-primary)] hover:underline"
               >
-                <span>View all experts ({rankedProjectExperts.length})</span>
+                <span>View all experts ({activeProjectExperts.length})</span>
                 <ArrowRight className="h-3.5 w-3.5" />
               </Link>
             </div>
 
+            {/* Project-Level Learning Loop Banner (shows whenever user dismissed/challenged matches) */}
+            {(project.learnedConstraints && project.learnedConstraints.length > 0) ||
+            (project.feedbackLog && project.feedbackLog.length > 0) ? (
+              <div className="flex flex-col justify-between gap-3 border border-[var(--status-warning-border)] bg-[var(--status-warning-bg)]/70 p-4 sm:flex-row sm:items-center">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.08em] text-[var(--status-warning)]">
+                      Project learning active
+                    </span>
+                    <span className="text-[12px] font-medium text-[var(--text-primary)]">
+                      {project.learnedConstraints?.length ?? 0} exclusion rules ·{" "}
+                      {project.feedbackLog?.length ?? 0} reviewer corrections applied
+                    </span>
+                  </div>
+                  {project.learnedConstraints && project.learnedConstraints.length > 0 ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {project.learnedConstraints.map((rule) => (
+                        <span
+                          key={rule}
+                          className="border border-[var(--border)] bg-[var(--bg-surface)] px-2 py-0.5 font-mono text-[10.5px] text-[var(--text-secondary)]"
+                        >
+                          {rule}
+                        </span>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={rerunningFeedback}
+                  onClick={async () => {
+                    setRerunningFeedback(true);
+                    await rerunDiscoveryWithFeedback(project.id);
+                    setRerunningFeedback(false);
+                  }}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-none bg-[var(--action-primary)] px-3 py-1.5 text-[12px] font-medium text-[var(--action-primary-text)] hover:bg-[var(--action-primary-hover)] disabled:opacity-50"
+                >
+                  <RefreshCw className={`h-3.5 w-3.5 ${rerunningFeedback ? "animate-spin" : ""}`} />
+                  <span>
+                    {rerunningFeedback ? "Refining pool..." : "Find refined experts"}
+                  </span>
+                </button>
+              </div>
+            ) : null}
+
             <div className="divide-y divide-[var(--border)] overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-surface)] shadow-[var(--shadow-subtle)]">
-              {rankedProjectExperts.length === 0 ? (
+              {activeProjectExperts.length === 0 ? (
                 <div className="divide-y divide-[var(--border)]">
                   <div className="flex items-center justify-between gap-3 bg-[var(--bg-subtle)]/60 px-5 py-3.5">
                     <div className="flex items-center gap-2.5 text-[12.5px] font-medium text-[var(--text-primary)]">
@@ -504,89 +580,243 @@ export function ResearchWorkspaceClient({ projectId }: { projectId: string }) {
                     : null}
                 </div>
               ) : (
-                rankedProjectExperts.slice(0, 6).map((expert) => {
+                activeProjectExperts.slice(0, 6).map((expert) => {
                   const shortlisted = isShortlisted(expert.id, project.id);
+                  const certainty = getExpertCertaintySummary(expert);
+                  const isDismissing = dismissTargetId === expert.id;
+                  const topBreakdownSummary = expert.whyMatch.criteriaBreakdown
+                    .slice(0, 3)
+                    .map((c) => `${c.score ?? 0}/${c.maxScore ?? 25}`)
+                    .join(" · ");
+
                   return (
-                    <div
-                      key={expert.id}
-                      className="flex flex-col justify-between gap-3 p-4 transition-colors hover:bg-[var(--bg-subtle)]/60 sm:flex-row sm:items-center"
-                    >
-                      <div className="flex min-w-0 flex-1 items-start gap-3.5">
-                        <ExpertAvatar
-                          name={expert.name}
-                          imageUrl={expert.imageUrl}
-                          size="md"
-                        />
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => setInspectedExpertId(expert.id)}
-                              className="text-left text-[14px] font-semibold text-[var(--text-primary)] hover:underline"
-                            >
-                              {expert.name}
-                            </button>
-                            <span className="text-[12.5px] text-[var(--text-secondary)]">
-                              {expert.title} · {expert.location}
-                            </span>
-                            {expert.sourceUrl ? (
-                              <a
-                                href={expert.sourceUrl}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-0.5 rounded bg-[var(--status-success-bg)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--status-success)] hover:underline"
+                    <div key={expert.id} className="transition-colors hover:bg-[var(--bg-subtle)]/50">
+                      <div className="flex flex-col justify-between gap-3 p-4 sm:flex-row sm:items-center">
+                        <div className="flex min-w-0 flex-1 items-start gap-3.5">
+                          <ExpertAvatar
+                            name={expert.name}
+                            imageUrl={expert.imageUrl}
+                            size="md"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setInspectedExpertId(expert.id)}
+                                className="text-left text-[14px] font-semibold text-[var(--text-primary)] hover:underline"
                               >
-                                Source ↗
-                              </a>
-                            ) : null}
+                                {expert.name}
+                              </button>
+                              <span className="text-[12.5px] text-[var(--text-secondary)]">
+                                {expert.title} · {expert.location}
+                              </span>
+                              {expert.sourceUrl ? (
+                                <a
+                                  href={expert.sourceUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-0.5 border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-1.5 py-0.5 text-[10.5px] font-medium text-[var(--status-success)] hover:underline"
+                                >
+                                  Source-cited ↗
+                                </a>
+                              ) : (
+                                <span className="border border-[var(--border)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                                  {certainty.provenance.shortLabel}
+                                </span>
+                              )}
+                              {certainty.uncertaintyItems > 0 ? (
+                                <span className="font-mono text-[10.5px] text-[var(--status-warning)]">
+                                  {certainty.uncertaintyItems} unverified/missing
+                                </span>
+                              ) : null}
+                            </div>
+                            <p className="mt-1 line-clamp-1 text-[12.5px] text-[var(--text-secondary)]">
+                              {expert.oneLineSummary}
+                            </p>
                           </div>
-                          <p className="mt-1 line-clamp-1 text-[12.5px] text-[var(--text-secondary)]">
-                            {expert.oneLineSummary}
-                          </p>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-2 pl-13 sm:pl-0">
+                          <button
+                            type="button"
+                            onClick={() => setInspectedExpertId(expert.id)}
+                            title={`Score breakdown: ${topBreakdownSummary}. Click to inspect or challenge.`}
+                            className={`cursor-pointer px-2 py-1 font-mono text-[12px] font-semibold tabular-nums ${getScorePillClasses(expert.matchScore)}`}
+                          >
+                            {expert.matchScore}%
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              shortlisted
+                                ? removeFromShortlist(expert.id, project.id)
+                                : addToShortlist(expert.id, project.id)
+                            }
+                            className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-none border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"
+                          >
+                            {shortlisted ? (
+                              <>
+                                <BookmarkCheck className="h-3.5 w-3.5 text-[var(--status-success)]" />
+                                <span>Shortlisted</span>
+                              </>
+                            ) : (
+                              <>
+                                <Bookmark className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+                                <span>Shortlist</span>
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setInspectedExpertId(expert.id)}
+                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-none border border-[var(--border)] px-2.5 text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                          >
+                            <span>Why?</span>
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setDismissTargetId(isDismissing ? null : expert.id);
+                              setDismissReason("wrong_subsector");
+                              setDismissNote("");
+                            }}
+                            title="Mark as not relevant so Scout learns within this project"
+                            className={`inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-none border transition-colors ${
+                              isDismissing
+                                ? "border-[var(--status-danger)] bg-[var(--status-danger-bg)] text-[var(--status-danger)]"
+                                : "border-[var(--border)] text-[var(--text-muted)] hover:border-[var(--status-danger-border)] hover:text-[var(--status-danger)]"
+                            }`}
+                            aria-label={`Mark ${expert.name} as not relevant`}
+                          >
+                            <Ban className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2 pl-13 sm:pl-0">
-                        <span
-                          className={`rounded-md px-2 py-1 font-mono text-[12px] font-semibold ${getScorePillClasses(expert.matchScore)}`}
-                        >
-                          {expert.matchScore}%
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            shortlisted
-                              ? removeFromShortlist(expert.id, project.id)
-                              : addToShortlist(expert.id, project.id)
-                          }
-                          className="inline-flex h-8 items-center gap-1.5 rounded-none border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-[12px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-secondary)]"
-                        >
-                          {shortlisted ? (
-                            <>
-                              <BookmarkCheck className="h-3.5 w-3.5 text-[var(--status-success)]" />
-                              <span>Shortlisted</span>
-                            </>
-                          ) : (
-                            <>
-                              <Bookmark className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-                              <span>Shortlist</span>
-                            </>
-                          )}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setInspectedExpertId(expert.id)}
-                          className="inline-flex h-8 items-center gap-1 rounded-none border border-[var(--border)] px-2.5 text-[12px] text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-                        >
-                          <span>Why?</span>
-                          <ArrowUpRight className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                      {/* Quick Inline Feedback / Dismissal Row */}
+                      {isDismissing ? (
+                        <div className="border-t border-[var(--border)] bg-[var(--bg-subtle)] px-4 py-3 animate-fade-in">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.06em] text-[var(--status-danger)]">
+                              Mark {expert.name} not relevant · teaches Scout within this project
+                            </span>
+                            <div className="flex flex-wrap gap-1.5">
+                              {(
+                                [
+                                  "wrong_subsector",
+                                  "too_junior",
+                                  "lacks_operator_depth",
+                                  "geography_mismatch",
+                                  "conflict_or_competitor",
+                                ] as DismissReason[]
+                              ).map((r) => (
+                                <button
+                                  key={r}
+                                  type="button"
+                                  onClick={() => setDismissReason(r)}
+                                  className={`cursor-pointer border px-2 py-0.5 text-[11px] ${
+                                    dismissReason === r
+                                      ? "border-[var(--status-danger)] bg-[var(--status-danger-bg)] font-medium text-[var(--status-danger)]"
+                                      : "border-[var(--border)] bg-[var(--bg-surface)] text-[var(--text-secondary)]"
+                                  }`}
+                                >
+                                  {DISMISS_REASON_LABELS[r]}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="mt-2.5 flex flex-col gap-2 sm:flex-row">
+                            <input
+                              type="text"
+                              value={dismissNote}
+                              onChange={(e) => setDismissNote(e.target.value)}
+                              placeholder="Optional note / rule (e.g. Exclude compliance officers; need commercial leads)"
+                              className="h-8 flex-1 border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 text-[12px] text-[var(--text-primary)] focus:outline-none"
+                            />
+                            <div className="flex gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setDismissTargetId(null)}
+                                className="h-8 cursor-pointer border border-[var(--border)] bg-[var(--bg-surface)] px-3 text-[11.5px] text-[var(--text-secondary)]"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  dismissExpertFromProject({
+                                    projectId: project.id,
+                                    expertId: expert.id,
+                                    reason: dismissReason,
+                                    note: dismissNote,
+                                  });
+                                  setDismissTargetId(null);
+                                }}
+                                className="h-8 cursor-pointer bg-[var(--status-danger)] px-3 text-[11.5px] font-medium text-white hover:opacity-90"
+                              >
+                                Dismiss &amp; apply rule
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      ) : null}
                     </div>
                   );
                 })
               )}
             </div>
+
+            {/* Dismissed / Challenged Candidates Tray with Undo */}
+            {dismissedProjectExperts.length > 0 ? (
+              <div className="border border-[var(--border)] bg-[var(--bg-surface)]">
+                <button
+                  type="button"
+                  onClick={() => setDismissedTrayOpen((v) => !v)}
+                  className="flex w-full cursor-pointer items-center justify-between px-4 py-2.5 text-left text-[12px] text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)]"
+                >
+                  <span className="flex items-center gap-2 font-mono text-[11px]">
+                    <Ban className="h-3.5 w-3.5 text-[var(--status-danger)]" />
+                    <span>
+                      {dismissedProjectExperts.length} dismissed by reviewer (excluded from shortlist)
+                    </span>
+                  </span>
+                  <span className="font-mono text-[11px]">
+                    {dismissedTrayOpen ? "Hide" : "Review / undo"}
+                  </span>
+                </button>
+                {dismissedTrayOpen ? (
+                  <div className="divide-y divide-[var(--border)] border-t border-[var(--border)]">
+                    {dismissedProjectExperts.map((exp) => {
+                      const feedback = project.feedbackLog?.find(
+                        (f) => f.expertId === exp.id && f.kind === "dismissed"
+                      );
+                      return (
+                        <div
+                          key={exp.id}
+                          className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-[12px]"
+                        >
+                          <div className="min-w-0">
+                            <span className="font-medium text-[var(--text-primary)]">{exp.name}</span>
+                            <span className="ml-2 text-[var(--text-secondary)]">
+                              · {feedback?.note || "Marked not relevant"}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => restoreExpertToProject(project.id, exp.id)}
+                            className="inline-flex cursor-pointer items-center gap-1 border border-[var(--border)] bg-[var(--bg-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]"
+                          >
+                            <RotateCcw className="h-3 w-3" />
+                            <span>Restore</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
           </section>
 
           {/* 02 · Execution Pipeline & Visible AI Activity Log */}

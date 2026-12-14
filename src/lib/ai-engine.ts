@@ -388,6 +388,7 @@ export async function discoverExpertsWithAI(input: {
     researchQuestions: string[];
   };
   count?: number;
+  learnedConstraints?: string[];
   byok?: BYOKCredentials;
 }): Promise<DiscoverExpertsResult> {
   const { creds, label } = resolveEffectiveCredentials(input.byok);
@@ -473,6 +474,7 @@ Objective: ${input.criteria.objective}
 Geography: ${input.criteria.geography}
 Industries: ${input.criteria.industries.join(", ")}
 Target profiles: ${input.criteria.targetProfiles.join(", ")}
+${input.learnedConstraints?.length ? `LEARNED EXCLUSIONS & USER CORRECTIONS IN THIS PROJECT (strictly apply these):\n- ${input.learnedConstraints.join("\n- ")}` : ""}
 
 REAL CANDIDATE PROFILES FROM EXA WEB SEARCH:
 ${serializedPeople}
@@ -480,11 +482,11 @@ ${serializedPeople}
 Evaluate and structure these real candidates into JSON:
 1. "experts": array of objects (one per retrieved person, ranked highest to lowest matchScore 40-98):
    - name, title, company, previousCompany, location, country, yearsExperience (best conservative int estimate >= 1)
-   - industries (string[]), skills (string[]), matchScore (int 40-98)
+   - industries (string[]), skills (string[]), matchScore (int 40-98, equal to the sum of criteriaBreakdown scores)
    - oneLineSummary (string), bio (string grounded in retrieved text)
    - careerHistory: [{ role, company, period, location, highlight }] (1-3 entries based only on retrieved text)
    - recommendation (string), uncertaintyNote (string noting what wasn't verifiable from public snippet)
-   - criteriaBreakdown: 2-3 objects [{ criterion, strength ("strong"|"good"|"partial"|"gap"), summary, verifiedEvidence (string[] citing source), aiInferred (string[]), missingOrUnverified (string[]) }]
+   - criteriaBreakdown: 4 objects summing to 100 maxScore (e.g. Industry relevance maxScore 30, Geographic relevance maxScore 25, Functional experience maxScore 25, Experience requirements maxScore 20). Each with: { criterion, strength ("strong"|"good"|"partial"|"gap"), score (int 0..maxScore), maxScore (int), summary, verifiedEvidence (string[] citing source URL), aiInferred (string[]), unverifiedClaims (string[] claimed on profile without independent corroboration), missingInfo (string[] completely absent from snippet), missingOrUnverified (string[] combined summary) }
    - researchRelevance (string), informationGaps (string[], 1-3 items), defaultScreeningQuestions (string[], 2-3 items)
    - sourceUrl (exact URL from input), sourceProvider ("exa")
 2. "findingsSummary": 3 concise observations across the retrieved real candidates.
@@ -540,18 +542,19 @@ Industries: ${input.criteria.industries.join(", ")}
 Target profiles: ${input.criteria.targetProfiles.join(", ")}
 Minimum experience: ${input.criteria.minYearsExperience} years
 Exclusions: ${input.criteria.exclusionCriteria.join("; ") || "None"}
+${input.learnedConstraints?.length ? `Learned user corrections in this project (strictly avoid matching):\n- ${input.learnedConstraints.join("\n- ")}` : ""}
 Key questions: ${input.criteria.researchQuestions.join(" | ")}
 
 Generate ${count} diverse expert profiles ranked from strongest to partial match (matchScore between 62 and 96).
 Return JSON with:
 1. "experts": array of ${count} objects, each with:
    - name, title, company, previousCompany, location (City, Country), country, yearsExperience (int)
-   - industries (string[]), skills (string[]), matchScore (int 40-98)
+   - industries (string[]), skills (string[]), matchScore (int 40-98, equal to sum of criteriaBreakdown scores)
    - oneLineSummary (string), bio (string, 2-3 sentences)
    - careerHistory: [{ role, company, period, location, highlight }] (2-3 entries)
    - recommendation (string: honest suitability advice + what to verify)
-   - uncertaintyNote (string: what is inferred vs verified)
-   - criteriaBreakdown: 2-4 objects [{ criterion, strength ("strong"|"good"|"partial"|"gap"), summary, verifiedEvidence (string[]), aiInferred (string[]), missingOrUnverified (string[]) }]
+   - uncertaintyNote (string: clearly separate unverified claims from missing information)
+   - criteriaBreakdown: 4 objects summing to 100 maxScore (Industry relevance maxScore 30, Geographic relevance maxScore 25, Functional experience maxScore 25, Experience requirements maxScore 20). Each with: { criterion, strength ("strong"|"good"|"partial"|"gap"), score (int 0..maxScore), maxScore (int), summary, verifiedEvidence (string[]), aiInferred (string[]), unverifiedClaims (string[]), missingInfo (string[]), missingOrUnverified (string[]) }
    - researchRelevance (string), informationGaps (string[], 1-3 items), defaultScreeningQuestions (string[], 2-3 items)
 2. "findingsSummary": array of 3 concise preliminary industry hypotheses grounded in these profiles.
 3. "clarification": optional object { prompt, context, options: [{ id, label, description }] } highlighting one genuine scope trade-off in this brief.`,
@@ -648,6 +651,10 @@ function buildStructuredExaResult(
       `Public profile discovered for ${title}.`;
     const summary = rawExcerpt.replace(/\s+/g, " ").trim().slice(0, 190);
     const score = Math.max(68, 92 - idx * 3);
+    const indScore = Math.round(score * 0.3);
+    const geoScore = Math.round(score * 0.25);
+    const funcScore = Math.round(score * 0.25);
+    const expScore = Math.max(8, score - indScore - geoScore - funcScore);
 
     return {
       name,
@@ -671,18 +678,63 @@ function buildStructuredExaResult(
         },
       ],
       recommendation:
-        "Real public profile retrieved via Exa People Search. Connect a Gemini, ChatGPT, or Claude key in Settings for deeper LLM synthesis.",
+        "Public web profile retrieved via Exa People Search. Connect or configure an LLM key for deeper multi-criterion synthesis.",
       uncertaintyNote:
-        "Parsed directly from Exa public web index; exact tenure years and conflict checks require human screening.",
+        "Self-reported web profile snippet; tenure duration, direct decision ownership, and NDA/conflict checks remain unverified or missing.",
       criteriaBreakdown: [
         {
-          criterion: "Public web & role match",
+          criterion: "Industry & domain relevance",
           strength: idx < 3 ? ("strong" as const) : ("good" as const),
+          score: indScore,
+          maxScore: 30,
           summary: `Retrieved from ${new URL(person.url).hostname} matching "${criteria.industries[0] || title}".`,
-          verifiedEvidence: [`Live URL: ${person.url}`].concat(
+          verifiedEvidence: [`Source URL: ${person.url}`].concat(
             (person.highlights || []).slice(0, 2)
           ),
           aiInferred: ["Semantic match from Exa neural people index"],
+          unverifiedClaims: ["Self-reported headline/bio role scope without independent reference check"],
+          missingInfo: ["Sub-sector revenue scale and direct project metrics not shown in snippet"],
+          missingOrUnverified: [
+            "Self-reported headline/bio role scope without independent reference check",
+          ],
+        },
+        {
+          criterion: "Geographic relevance",
+          strength: "good" as const,
+          score: geoScore,
+          maxScore: 25,
+          summary: `Indexed for target market ${criteria.geography}.`,
+          verifiedEvidence: [`Web index query matched ${criteria.geography}`],
+          aiInferred: [],
+          unverifiedClaims: ["Current physical location not independently confirmed beyond profile snippet"],
+          missingInfo: [],
+          missingOrUnverified: ["Current physical location requires screening confirmation"],
+        },
+        {
+          criterion: "Functional experience",
+          strength: idx < 3 ? ("good" as const) : ("partial" as const),
+          score: funcScore,
+          maxScore: 25,
+          summary: `Public profile lists role as "${role}" at ${company}.`,
+          verifiedEvidence: [],
+          aiInferred: ["Title alignment suggests relevant operational background"],
+          unverifiedClaims: ["Day-to-day operational ownership vs advisory capacity"],
+          missingInfo: ["Recent 12-month hands-on project examples"],
+          missingOrUnverified: ["Recent 12-month hands-on project examples"],
+        },
+        {
+          criterion: "Experience & conflict readiness",
+          strength: "partial" as const,
+          score: expScore,
+          maxScore: 20,
+          summary: "Minimum tenure and conflict status must be confirmed directly.",
+          verifiedEvidence: [],
+          aiInferred: [],
+          unverifiedClaims: [],
+          missingInfo: [
+            "Exact years of tenure",
+            "Active NDA or competitor conflict status",
+          ],
           missingOrUnverified: [
             "Exact years of experience and direct availability require screening",
           ],

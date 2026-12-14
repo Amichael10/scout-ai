@@ -54,8 +54,8 @@ const STORY_STEPS = [
     badge: "With Scout AI · Evidence ready",
     cardTitle: "3 shortlisted experts · 96% top fit",
     lines: [
-      "Emmanuel Bello (96%) · Verified CBN agent-banking policy",
-      "David Okafor (92%) · Verified 11 yrs Nigerian SME rails",
+      "Emmanuel Bello (96%) · Sample record: CBN agent policy",
+      "David Okafor (92%) · Sample record: 11 yrs SME rails",
       "Outreach queued · Waiting on human approval",
     ],
   },
@@ -68,7 +68,7 @@ const ASSISTANT_PROMPTS = [
     question: "Which shortlisted experts have direct SME acquiring experience outside Lagos?",
     answer:
       "Emmanuel Bello (96%) and David Okafor (92%) both led multi-state distribution. Sarah Adeyemi (91%) has strong Moniepoint wallet UX depth, though rural agent coverage should be confirmed in screening.",
-    meta: "3 profiles · 2 verified facts · 1 screening check",
+    meta: "3 sample profiles · 2 cited signals · 1 screening check",
   },
   {
     id: "clarify",
@@ -91,7 +91,7 @@ const ASSISTANT_PROMPTS = [
 const TESTIMONIALS = [
   {
     quote:
-      "Separating verified career facts from screening gaps saved our diligence team hours before every expert call.",
+      "Separating source-cited career facts from unverified claims and screening gaps saved our diligence team hours before every call.",
     author: "Toby Adesina",
     role: "Principal, Meridian Strategy",
     initials: "TA",
@@ -126,8 +126,8 @@ const FAQS = [
     a: "No. Every outreach draft and screening message stays in your review queue. A consultant must explicitly review, edit if needed, and approve each draft before sending or copying.",
   },
   {
-    q: "Why does Scout separate verified evidence from screening gaps?",
-    a: "Black-box match scores hide uncertainty. Scout surfaces exactly what is backed by public profile facts versus what is inferred or unconfirmed, and automatically generates screening questions to verify those gaps.",
+    q: "Why does Scout separate cited evidence from unverified and missing info?",
+    a: "Black-box match scores hide uncertainty. Scout shows exact criterion point weights alongside four distinct buckets—source-cited evidence, AI-inferred reasoning, unverified claims, and missing facts—plus screening probes to confirm gaps before you reach out.",
   },
   {
     q: "Where are my projects, shortlists, and settings stored?",

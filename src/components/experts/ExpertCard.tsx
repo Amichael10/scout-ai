@@ -4,7 +4,11 @@ import React from "react";
 import { ArrowUpRight, Bookmark, BookmarkCheck, Briefcase, ExternalLink, Flag, MapPin } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { ExpertAvatar } from "@/components/experts/ExpertAvatar";
-import { getScorePillClasses, getScoreVariant } from "@/lib/matching";
+import {
+  getExpertCertaintySummary,
+  getScorePillClasses,
+  getScoreVariant,
+} from "@/lib/matching";
 import type { ExpertProfile } from "@/types/scout";
 
 interface ExpertCardProps {
@@ -27,6 +31,7 @@ export function ExpertCard({
   onOpenProfile,
 }: ExpertCardProps) {
   const scoreBadge = getScoreVariant(expert.matchScore);
+  const certainty = getExpertCertaintySummary(expert);
 
   if (viewMode === "list") {
     return (
@@ -72,6 +77,14 @@ export function ExpertCard({
                 <Briefcase className="h-3 w-3" />
                 {expert.yearsExperience} yrs
               </span>
+              <span className="font-mono text-[10.5px] text-[var(--text-secondary)]">
+                {certainty.provenance.shortLabel}
+              </span>
+              {certainty.uncertaintyItems > 0 ? (
+                <span className="font-mono text-[10.5px] text-[var(--status-warning)]">
+                  · {certainty.uncertaintyItems} unverified/missing
+                </span>
+              ) : null}
               <span className="hidden sm:inline">· {expert.industries.slice(0, 3).join(", ")}</span>
             </div>
           </div>
@@ -198,9 +211,18 @@ export function ExpertCard({
               onClick={(e) => e.stopPropagation()}
               className="inline-flex items-center gap-1 rounded-md border border-[var(--status-success-border)] bg-[var(--status-success-bg)] px-2 py-0.5 text-[11px] font-medium text-[var(--status-success)] hover:underline"
             >
-              <span>Source</span>
+              <span>{certainty.provenance.shortLabel}</span>
               <ExternalLink className="h-2.5 w-2.5" />
             </a>
+          ) : (
+            <Badge variant={certainty.provenance.isSample ? "outline" : "warning"}>
+              {certainty.provenance.shortLabel}
+            </Badge>
+          )}
+          {certainty.uncertaintyItems > 0 ? (
+            <Badge variant="warning">
+              {certainty.uncertaintyItems} unverified/missing
+            </Badge>
           ) : null}
         </div>
       </div>
